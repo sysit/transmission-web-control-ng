@@ -65,13 +65,19 @@ export default function AutoMatchDialog({ open, ids, torrents, onClose }: Props)
     return list?.[0]?.percentDone ?? 0;
   };
 
-  /** set-location(move:false) → verify → wait → matched? */
-  const tryTorrentInFolder = async (id: number, dir: string): Promise<boolean> => {
+  /**
+   * set-location(move:false) → verify → wait → matched?
+   * `alive` is checked between every await — cancel must not leave a
+   * torrent re-pointed + verify running after the user pressed Stop.
+   */
+  const tryTorrentInFolder = async (id: number, dir: string, alive: () => boolean): Promise<boolean> => {
     const tor = torrents[id];
     if (tor && tor.downloadDir === dir) return false; // already there, skip
     await rpcExec({ method: 'torrent-set-location', arguments: { ids: [id], location: dir, move: false } });
+    if (!alive()) return false;
     await rpcExec({ method: 'torrent-verify', arguments: { ids: [id] } });
     await sleep(intervalSec * 1000);
+    if (!alive()) return false;
     return (await pollPercentDone(id)) > 0;
   };
 
@@ -111,7 +117,7 @@ export default function AutoMatchDialog({ open, ids, torrents, onClose }: Props)
           let hit = false;
           for (let f = 0; f < folders.length && alive() && !hit; f++) {
             setStatusText(t('dialog.autoMatch.tryingFolder', { folder: folders[f], current: f + 1, total: folders.length }));
-            hit = await tryTorrentInFolder(id, folders[f]);
+            hit = await tryTorrentInFolder(id, folders[f], alive);
           }
           if (hit) matched++;
           setProgress({ done: i + 1, total: candidates.length });

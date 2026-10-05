@@ -1,18 +1,23 @@
 // ReplaceTrackerDialog — replace a tracker URL on selected torrents
-// Replicates old dialog-system-replaceTracker.html: old-url + new-url + tip
+// Replicates old dialog-system-replaceTracker.html: old-url + new-url + tip.
+// RPC contract: trackerReplace takes [trackerId, newUrl] — the id is per
+// torrent, so we resolve the entered old URL against each torrent's
+// trackerStats snapshot (taken when the dialog opens) and issue one
+// torrent-set per torrent that actually has the tracker.
 
 import { useState, useEffect } from 'react';
 import { Modal, Input, App } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { exec as rpcExec } from '@/core/rpc/transmission-client';
+import type { Torrent } from '@/core/rpc/rpc-types';
 
 interface Props {
   open: boolean;
-  ids: number[];
+  torrents: Torrent[]; // open-time snapshot of the selected torrents (needs trackerStats)
   onClose: () => void;
 }
 
-export default function ReplaceTrackerDialog({ open, ids, onClose }: Props) {
+export default function ReplaceTrackerDialog({ open, torrents, onClose }: Props) {
   const { message } = App.useApp();
   const { t } = useTranslation();
   const [oldUrl, setOldUrl] = useState('');
@@ -31,7 +36,22 @@ export default function ReplaceTrackerDialog({ open, ids, onClose }: Props) {
     if (!newU) { message.warning(t('replaceTracker.enterNew')); return; }
     setSaving(true);
     try {
-      await rpcExec({ method: 'torrent-set', arguments: { ids, trackerReplace: [oldU, newU] } });
+      let touched = 0;
+      for (const tor of torrents) {
+        const stat = (tor.trackerStats ?? []).find(
+          (s) => s.announce.toLowerCase() === oldU.toLowerCase(),
+        );
+        if (!stat) continue; // this torrent doesn't have the old tracker
+        await rpcExec({
+          method: 'torrent-set',
+          arguments: { ids: [tor.id], trackerReplace: [stat.id, newU] },
+        });
+        touched++;
+      }
+      if (touched === 0) {
+        message.warning(t('replaceTracker.notFound'));
+        return;
+      }
       message.success(t('replaceTracker.done'));
       setOldUrl(''); setNewUrl('');
       onClose();

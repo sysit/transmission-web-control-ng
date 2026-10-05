@@ -152,15 +152,14 @@ export async function addTorrentFromFile(
 export async function removeTorrent(
   ids: number[],
   deleteLocalData?: boolean,
-): Promise<string> {
-  const resp = await exec<{ ids: number[]; 'delete-local-data'?: boolean }>({
+): Promise<void> {
+  await exec<{ ids: number[]; 'delete-local-data'?: boolean }>({
     method: 'torrent-remove',
     arguments: {
       ids,
       'delete-local-data': deleteLocalData ?? false,
     },
   });
-  return resp.result;
 }
 
 /** Set torrent properties */

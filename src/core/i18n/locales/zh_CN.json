@@ -232,7 +232,8 @@
     "complete": "完成",
     "piecesAvailable": "个数据块可用",
     "selectPrompt": "选择一个种子查看详情",
-    "attribute": "属性"
+    "attribute": "属性",
+    "loadingTab": "加载中…"
   },
   "status": {
     "torrents": "种子数",
@@ -352,7 +353,8 @@
     "ok": "替换",
     "cancel": "取消",
     "done": "替换成功",
-    "failed": "替换失败"
+    "failed": "替换失败",
+    "notFound": "所选种子中未找到该 Tracker 地址"
   },
   "setLabels": {
     "title": "设置用户标签",
@@ -517,5 +519,18 @@
     "webControl": "Web Control：",
     "copyright": "Copyright (c) 2012-2019 栽培者",
     "thanks": "感谢："
+  },
+  "dropzone": {
+    "title": "把 .torrent 文件拖到这里即可添加",
+    "esc": "按 Esc 取消",
+    "none": "未找到 .torrent 文件",
+    "adding": "正在添加 {{count}} 个种子…",
+    "added": "已添加 {{ok}}/{{total}} 个种子 — {{failed}} 个失败",
+    "addedOk": "已添加 {{count}} 个种子",
+    "addedFail": "全部添加失败"
+  },
+  "blocklist": {
+    "updated": "黑名单已更新",
+    "failed": "黑名单更新失败"
   }
 }

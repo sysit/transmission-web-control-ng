@@ -3,12 +3,13 @@
 
 import { Modal, Typography, Space, Divider } from 'antd';
 import { useTranslation } from 'react-i18next';
+import pkg from '../../../../package.json';
 import { useSessionConfig } from '@/hooks/useTorrents';
 
 const { Text } = Typography;
 
 // Web Control version string shown in the About dialog
-const WEB_CONTROL_VERSION = '2.0.0';
+const WEB_CONTROL_VERSION = pkg?.version ?? '1.1.0';
 
 interface Props {
   open: boolean;

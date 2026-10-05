@@ -7,8 +7,7 @@ export function formatSize(bytes: number): string {
   return (bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1) + ' ' + units[i];
 }
 
-export function formatSpeed(bytesPerSecond: number, unit?: 'bits' | 'bytes'): string {
-  if (unit === 'bits') return formatSize(bytesPerSecond * 8) + 'ps';
+export function formatSpeed(bytesPerSecond: number): string {
   return formatSize(bytesPerSecond) + '/s';
 }
 

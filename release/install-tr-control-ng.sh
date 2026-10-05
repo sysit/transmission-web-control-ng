@@ -17,7 +17,8 @@
 
 set -e
 
-VERSION="v1.0.0"
+# NOTE: bump together with the GitHub release (gh release create vX.Y.Z)
+VERSION="v1.1.0"
 PACK_NAME="tr-web-control-ng.tar.gz"
 DOWNLOAD_URL="https://github.com/sysit/transmission-web-control-ng/releases/download/$VERSION/$PACK_NAME"
 

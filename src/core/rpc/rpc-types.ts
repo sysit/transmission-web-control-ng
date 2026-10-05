@@ -236,7 +236,6 @@ export interface Units {
 export interface FreeSpaceResult {
   path: string;
   'size-bytes': number;
-  total_size: number;
 }
 
 // ---- RPC Request/Response Envelope ----

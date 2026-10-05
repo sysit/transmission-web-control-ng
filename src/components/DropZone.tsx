@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { App } from 'antd';
+import { useTranslation } from 'react-i18next';
 import LegacyIcon from '@/components/LegacyIcon';
 import { useAddTorrentFile } from '@/hooks/useTorrents';
 import { readTorrentFile } from '@/core/rpc/transmission-client';
@@ -9,6 +10,7 @@ import { readTorrentFile } from '@/core/rpc/transmission-client';
  * Shows when user drags files over the page, matching the old #dropArea behavior.
  */
 export default function DropZone() {
+  const { t } = useTranslation();
   const { message } = App.useApp();
   const [hovering, setHovering] = useState(false);
   const counter = useRef(0);
@@ -53,11 +55,11 @@ export default function DropZone() {
 
     const torrentFiles = Array.from(files).filter((f) => f.name.endsWith('.torrent'));
     if (torrentFiles.length === 0) {
-      message.warning('No .torrent files found');
+      message.warning(t('dropzone.none'));
       return;
     }
 
-    const hide = message.loading(`Adding ${torrentFiles.length} torrent(s)...`, 0);
+    const hide = message.loading(t('dropzone.adding', { count: torrentFiles.length }), 0);
 
     let failed = 0;
     Promise.all(
@@ -75,15 +77,15 @@ export default function DropZone() {
         hide();
         const ok = torrentFiles.length - failed;
         if (ok > 0 && failed > 0) {
-          message.warning(`Added ${ok}/${torrentFiles.length} torrent(s) — ${failed} failed`);
+          message.warning(t('dropzone.added', { ok, total: torrentFiles.length, failed }));
         } else if (ok > 0) {
-          message.success(`Added ${ok} torrent(s)`);
+          message.success(t('dropzone.addedOk', { count: ok }));
         } else {
-          message.error('Failed to add all torrents');
+          message.error(t('dropzone.addedFail'));
         }
       }, 300);
     });
-  }, [addTorrent, message]);
+  }, [addTorrent, message, t]);
 
   useEffect(() => {
     document.body.addEventListener('dragenter', handleDragEnter);
@@ -129,10 +131,10 @@ export default function DropZone() {
       }}>
         <LegacyIcon name="add-torrent" size={64} style={{ marginBottom: 16 }} />
         <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--eui-body-text)' }}>
-          Drop .torrent files here to add them
+          {t('dropzone.title')}
         </div>
         <div style={{ fontSize: 13, color: 'var(--eui-item-text)', marginTop: 8 }}>
-          Press Esc to cancel
+          {t('dropzone.esc')}
         </div>
       </div>
     </div>

@@ -157,19 +157,10 @@ export function useStopTorrent() {
   });
 }
 
-// ---- Detail Panel Data ----
-
-/** Extended data returned by useTorrentDetail */
-export interface TorrentDetailData {
-  torrent: Torrent;
-  hasLoadedBefore: boolean;
-}
-
-// Track which torrents have had their first load completed.
-// Keyed by hashString: Transmission reuses numeric ids after a restart,
-// so id-keyed entries would skip the metadata re-fetch for new torrents.
-const loadedTorrents = new Set<string>();
-
+// "Fully loaded" is derived from the cached detail query itself, NOT a
+// module Set: a Set survives gcTime eviction and would skip the metadata
+// re-fetch for a cache that no longer has the data (Files tab empty until
+// full app reload).
 interface DetailOptions {
   /** Poll interval ms for the open detail panel, or false to disable */
   refetchInterval?: number | false;
@@ -179,7 +170,8 @@ interface DetailOptions {
  * Fetch extended torrent data on demand for the detail panel.
  * Only fetches when enabled && id > 0.
  * First load requests the full field set (files, trackers, metadata).
- * Subsequent loads request only dynamic fields (fileStats, peers, etc.).
+ * Subsequent loads request only dynamic fields (fileStats, peers, etc.)
+ * but merge over the previous detail snapshot so nothing is dropped.
  */
 export function useTorrentDetail(id: number, enabled: boolean, options?: DetailOptions) {
   const qc = useQueryClient();
@@ -189,14 +181,12 @@ export function useTorrentDetail(id: number, enabled: boolean, options?: DetailO
     queryFn: async () => {
       if (id === 0) return null;
 
-      // Merge with cached base data
+      // Merge with cached base data + previous detail snapshot
       const existing = qc.getQueryData<TorrentData>(['torrents']);
       const baseTorrent = existing?.collection.all[id];
+      const prevDetail = qc.getQueryData<Torrent>(['torrent', 'detail', id]);
+      const hasLoadedBefore = !!prevDetail;
 
-      // Key the "already fully loaded" marker by hash — ids are recycled
-      // by Transmission across restarts.
-      const loadedKey = baseTorrent?.hashString || String(id);
-      const hasLoadedBefore = loadedTorrents.has(loadedKey);
       const fields = hasLoadedBefore
         ? [...TORRENT_FIELDS_EXTENDED, ...TORRENT_FIELDS_CONFIG]
         : [...TORRENT_FIELDS_FIRST_LOAD, ...TORRENT_FIELDS_CONFIG];
@@ -206,10 +196,11 @@ export function useTorrentDetail(id: number, enabled: boolean, options?: DetailO
       if (!torrents || torrents.length === 0) return null;
 
       const torrent = torrents[0];
-      const merged: Torrent = { ...(baseTorrent ?? {}), ...torrent };
+      // prevDetail carries files/comment/creator/dateCreated etc., which the
+      // EXTENDED field set doesn't re-request — keep them across refreshes.
+      const merged: Torrent = { ...(baseTorrent ?? {}), ...(prevDetail ?? {}), ...torrent };
 
       if (!hasLoadedBefore) {
-        loadedTorrents.add(loadedKey);
         merged.moreInfosTag = true;
       }
 

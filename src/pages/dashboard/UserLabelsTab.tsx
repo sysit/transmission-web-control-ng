@@ -50,8 +50,12 @@ export default function UserLabelsTab() {
             render: (v: string, _r, i) => (
               <Input size="small" defaultValue={v}
                 onBlur={(e) => {
-                  const t = e.target.value.trim();
-                  if (t && t !== v) updateLabel(i, { name: t });
+                  const next = e.target.value.trim();
+                  if (!next || next === v) return;
+                  // rowKey is name — a duplicate would collide React keys;
+                  // local var must not shadow the i18n `t`
+                  if (labels.some((l) => l.name === next)) { message.warning(t('settings.labelExists', { name: next })); return; }
+                  updateLabel(i, { name: next });
                 }} />
             ),
           },

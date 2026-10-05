@@ -81,6 +81,16 @@ class Session {
       }
     }
 
+    // Surface auth/HTTP failures at boot — otherwise bad credentials yield
+    // a silently broken dashboard instead of the error screen.
+    if (response.status >= 400) {
+      throw new Error(
+        response.status === 401
+          ? 'RPC authentication failed (401). Check username/password.'
+          : `RPC error: ${response.status} ${response.statusText}`,
+      );
+    }
+
     const sid = response.headers.get('X-Transmission-Session-Id');
     if (sid) {
       this.sessionId = sid;

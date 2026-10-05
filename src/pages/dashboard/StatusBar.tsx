@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { SessionStats, SessionGetResponse, TorrentCollection } from '@/core/rpc/rpc-types';
+import type { SessionStats, SessionGetResponse } from '@/core/rpc/rpc-types';
 import { formatSpeed, formatSize } from '@/lib/format';
 import pkg from '../../../package.json';
 
@@ -7,7 +7,6 @@ interface Props {
   stats: SessionStats | null;
   sessionConfig: SessionGetResponse | null;
   freeSpaceBytes: number | null;
-  collection: TorrentCollection | undefined;
 }
 
 const APP_VERSION = pkg?.version ?? '2.0.0';

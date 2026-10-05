@@ -56,8 +56,10 @@ export default function DashboardPage() {
   const [selectedTorrentId, setSelectedTorrentId] = useState(0);
   const [panelExpanded, setPanelExpanded] = useState(false);
   // Initialize from persisted config so saved auto-reload settings are honored.
-  const [autoRefresh, setAutoRefresh] = useState(() => useConfigStore.getState().autoReload);
-  const [refreshInterval, setRefreshInterval] = useState(() => useConfigStore.getState().autoReloadInterval);
+  // Single source of truth: the persisted store (Settings dialog and the
+  // toolbar both write it; reading it reactively keeps every consumer in sync)
+  const autoRefresh = useConfigStore((s) => s.autoReload);
+  const refreshInterval = useConfigStore((s) => s.autoReloadInterval);
   const { themeName, setThemeName } = useAppTheme();
   // Alt-speed state syncs from the session poll (old UI read it on load too);
   // null until the first session-get resolves.
@@ -91,7 +93,9 @@ export default function DashboardPage() {
     ids: number[];
     initial: SpeedLimitInitial;
   } | null>(null);
-  const [replaceTrackerTarget, setReplaceTrackerTarget] = useState<{ ids: number[] } | null>(null);
+    // Torrent snapshots — tracker ids are needed per torrent to resolve the
+  // old URL (RPC trackerReplace takes [trackerId, newUrl]).
+  const [replaceTrackerTarget, setReplaceTrackerTarget] = useState<{ torrents: Torrent[] } | null>(null);
   const [autoMatchTarget, setAutoMatchTarget] = useState<{ ids: number[] } | null>(null);
   const [setLabelsTarget, setSetLabelsTarget] = useState<{ ids: number[]; labels: string[] } | null>(null);
   const [removeTarget, setRemoveTarget] = useState<{ ids: number[]; deleteData: boolean } | null>(null);
@@ -209,6 +213,9 @@ export default function DashboardPage() {
       const next = prev.filter((id) => collection.all[id]);
       return next.length === prev.length ? prev : next;
     });
+    // Same for the detail panel target — a removed torrent must not leave a
+    // nameless toggle bar with tabs spinning forever.
+    setSelectedTorrentId((prev) => (prev > 0 && !collection.all[prev] ? 0 : prev));
   }, [collection]);
 
   const handleTreeSelect = useCallback((key: string, trackerId?: string) => {
@@ -345,8 +352,8 @@ export default function DashboardPage() {
     {
       key: 'replaceTracker', label: t('toolbar.replaceTracker'),
       onClick: () => {
-        if (selectedIds.length === 0) return;
-        setReplaceTrackerTarget({ ids: selectedIds });
+        if (selectedIds.length === 0 || !collection) return;
+        setReplaceTrackerTarget({ torrents: selectedIds.map((id) => collection.all[id]).filter(Boolean) });
       },
     },
     {
@@ -486,17 +493,12 @@ export default function DashboardPage() {
 
           <span style={{ fontSize: 12, color: 'var(--eui-item-text)' }}>{t('toolbar.autoReload')}:</span>
           <Select size="small" value={refreshInterval} style={{ width: 60 }}
-            onChange={(v) => {
-              setRefreshInterval(v);
-              useConfigStore.setState({ autoReloadInterval: v });
-            }}
+            onChange={(v) => useConfigStore.setState({ autoReloadInterval: v })}
             options={REFRESH_OPTIONS}
           />
           <span style={{ fontSize: 12, color: 'var(--eui-item-text)' }}>{t('toolbar.perReload')}</span>
           <Checkbox checked={autoRefresh} onChange={(e) => {
-            const next = e.target.checked;
-            setAutoRefresh(next);
-            useConfigStore.setState({ autoReload: next });
+            useConfigStore.setState({ autoReload: e.target.checked });
           }}>{t('toolbar.enabled')}</Checkbox>
           <div className="toolbar-divider" />
 
@@ -609,7 +611,6 @@ export default function DashboardPage() {
         stats={sessionStats ?? null}
         sessionConfig={sessionConfig ?? null}
         freeSpaceBytes={freeSpace?.['size-bytes'] ?? null}
-        collection={collection}
       />
 
       {/* ════ Context Menu ════ */}
@@ -647,7 +648,7 @@ export default function DashboardPage() {
         currentDir={changeDirTarget?.dir ?? ''} onClose={() => setChangeDirTarget(null)} />
       <SpeedLimitDialog open={!!speedLimitTarget} ids={speedLimitTarget?.ids ?? []}
         initial={speedLimitTarget?.initial} onClose={() => setSpeedLimitTarget(null)} />
-      <ReplaceTrackerDialog open={!!replaceTrackerTarget} ids={replaceTrackerTarget?.ids ?? []}
+      <ReplaceTrackerDialog open={!!replaceTrackerTarget} torrents={replaceTrackerTarget?.torrents ?? []}
         onClose={() => setReplaceTrackerTarget(null)} />
       <AutoMatchDialog open={!!autoMatchTarget} ids={autoMatchTarget?.ids ?? []}
         torrents={collection?.all ?? {}} onClose={() => setAutoMatchTarget(null)} />

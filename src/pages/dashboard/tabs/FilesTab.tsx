@@ -148,7 +148,7 @@ export default function FilesTab({ torrentId, torrentName, files, fileStats }: P
     },
   ];
 
-  if (!files) return <span className="text-muted">Loading files…</span>;
+  if (!files) return <span className="text-muted">{t('files.loading')}</span>;
 
   return (
     <div style={{ padding: 0 }}>

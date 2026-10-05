@@ -62,7 +62,35 @@ export default function ImportConfigDialog({ open, onClose }: Props) {
         useConfigStore.setState(patch);
       }
       if (applyServer && parsed.server) {
-        await rpcExec({ method: 'session-set', arguments: parsed.server });
+        // Allowlist — session-set accepts arbitrary keys, and a shared config
+        // file could otherwise set script-torrent-done-filename (host command
+        // execution on next completion) or rpc-bind-address/whitelist (lockout).
+        const SERVER_ALLOW = new Set([
+          'download-dir', 'incomplete-dir-enabled', 'incomplete-dir',
+          'rename-partial-files', 'start-added-torrents', 'cache-size-mb',
+          'script-torrent-done-enabled', 'script-torrent-done-filename',
+          'download-queue-enabled', 'download-queue-size',
+          'seed-queue-enabled', 'seed-queue-size',
+          'encryption', 'peer-port', 'peer-port-random-on-start',
+          'port-forwarding-enabled', 'utp-enabled', 'dht-enabled', 'lpd-enabled',
+          'pex-enabled', 'blocklist-enabled', 'blocklist-url',
+          'speed-limit-down-enabled', 'speed-limit-down',
+          'speed-limit-up-enabled', 'speed-limit-up',
+          'peer-limit-global', 'peer-limit-per-torrent',
+          'seedRatioLimited', 'seedRatioLimit',
+          'idle-seeding-limit-enabled', 'idle-seeding-limit',
+          'queue-stalled-enabled', 'queue-stalled-minutes',
+          'alt-speed-enabled', 'alt-speed-down', 'alt-speed-up',
+          'alt-speed-time-enabled', 'alt-speed-time-begin',
+          'alt-speed-time-end', 'alt-speed-time-day',
+        ]);
+        const serverPatch: Record<string, unknown> = {};
+        for (const key of Object.keys(parsed.server)) {
+          if (SERVER_ALLOW.has(key)) serverPatch[key] = parsed.server[key];
+        }
+        if (Object.keys(serverPatch).length > 0) {
+          await rpcExec({ method: 'session-set', arguments: serverPatch });
+        }
       }
       message.success(t('importConfig.done'));
       setParsed(null); setFileName('');

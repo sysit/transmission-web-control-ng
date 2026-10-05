@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Modal, Tabs, Form, Select, InputNumber, Switch, Button, Input,
-  Typography, Space, Divider, Row, Col, App,
+  Typography, Space, Divider, Row, Col, App, AutoComplete,
 } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -100,13 +100,16 @@ export default function SettingsDialog({ open, onClose }: Props) {
   const handleBlocklistUpdate = useCallback(async () => {
     try {
       await rpcExec({ method: 'blocklist-update' });
-      message.success('Blocklist updated');
+      message.success(t('blocklist.updated'));
     } catch {
-      message.error('Blocklist update failed');
+      message.error(t('blocklist.failed'));
     }
-  }, [message]);
+  }, [message, t]);
 
-  const altSpeedTimeDay = sessionConfig?.['alt-speed-time-day'] ?? 0;
+  // Weekday bitmask held locally: the sessionConfig cache is up to 30s stale
+  // (staleTime), and XOR-ing against it would un-set previously clicked days.
+  const [altSpeedTimeDay, setAltSpeedTimeDay] = useState<number | null>(null);
+  const altSpeedDayMask = altSpeedTimeDay ?? sessionConfig?.['alt-speed-time-day'] ?? 0;
   const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   const tabItems = [
@@ -116,7 +119,8 @@ export default function SettingsDialog({ open, onClose }: Props) {
       children: (
         <div className="settings-dialog-pane">
           <Form.Item name="download-dir" label={t('settings.downloadDir')}>
-            <Select size="small" showSearch options={(
+            {/* free-text AutoComplete — a plain Select can never change the dir */}
+            <AutoComplete size="small" options={(
               sessionConfig?.['download-dir']
                 ? [{ value: sessionConfig['download-dir'], label: sessionConfig['download-dir'] }]
                 : []
@@ -366,10 +370,11 @@ export default function SettingsDialog({ open, onClose }: Props) {
             <Space wrap>
               {weekdays.map((day, i) => (
                 <Button key={i} size="small"
-                  type={(altSpeedTimeDay & (1 << i)) ? 'primary' : 'default'}
+                  type={(altSpeedDayMask & (1 << i)) ? 'primary' : 'default'}
                   disabled={!altSpeedTimeEnabled}
                   onClick={async () => {
-                    const newDay = altSpeedTimeDay ^ (1 << i);
+                    const newDay = altSpeedDayMask ^ (1 << i);
+                    setAltSpeedTimeDay(newDay);
                     try {
                       await rpcExec({ method: 'session-set', arguments: { 'alt-speed-time-day': newDay } });
                       message.success(t('settings.savedDay', { day }));

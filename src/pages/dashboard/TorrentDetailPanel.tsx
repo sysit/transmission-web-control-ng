@@ -27,6 +27,9 @@ interface Props {
 
 export default function TorrentDetailPanel({ torrentId, torrent, open, onClose }: Props) {
   const { t } = useTranslation();
+  // Reactive store reads — getState() in render goes stale (non-subscribed)
+  const detailAutoReload = useConfigStore((s) => s.autoReload);
+  const detailInterval = useConfigStore((s) => s.autoReloadInterval);
   const [activeTab, setActiveTab] = useState('info');
   const [addTrackerOpen, setAddTrackerOpen] = useState(false);
   const [changeDirOpen, setChangeDirOpen] = useState(false);
@@ -34,9 +37,7 @@ export default function TorrentDetailPanel({ torrentId, torrent, open, onClose }
   // Poll while open — the old UI refreshed the attribute panel on the same
   // timer as the list; without this the tabs freeze on open-time data.
   const { data: extendedTorrent } = useTorrentDetail(torrentId, open, {
-    refetchInterval: useConfigStore.getState().autoReload
-      ? useConfigStore.getState().autoReloadInterval * 1000
-      : false,
+    refetchInterval: detailAutoReload ? detailInterval * 1000 : false,
   });
   const mergedTorrent: Torrent | undefined = extendedTorrent ?? torrent;
   const hasDetailData = !!extendedTorrent;
@@ -98,7 +99,7 @@ export default function TorrentDetailPanel({ torrentId, torrent, open, onClose }
                       alignItems: 'center', height: '100%', minHeight: 120 }}>
                       <Spin size="small" />
                       <span style={{ marginLeft: 8, fontSize: 12, color: 'var(--eui-item-text)' }}>
-                        Loading {item.key}…
+                        {t('detail.loadingTab')}
                       </span>
                     </div>
                   ) : item.children)

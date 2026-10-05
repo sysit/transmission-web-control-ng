@@ -57,7 +57,7 @@ export default function SidebarTree({
     const trackerList = Object.values(trackers);
     if (trackerList.length > 0) {
       items.push({
-        title: t('sidebar.servers'), key: 'servers', icon: <LegacyIcon name="tree-servers" size={14} />,
+        title: t('sidebar.servers'), key: 'servers', icon: <LegacyIcon name="tree-servers" size={14} />, selectable: false,
         children: trackerList.map((tr) => ({
           title: `${tr.name} (${tr.count})`, key: tr.nodeid, icon: <LegacyIcon name="tree-server" size={14} />,
         })),
@@ -116,7 +116,7 @@ export default function SidebarTree({
       cleanChildren(topLevel);
 
       items.push({
-        title: t('sidebar.folders'), key: 'folders', icon: <LegacyIcon name="tree-folder" size={14} />,
+        title: t('sidebar.folders'), key: 'folders', icon: <LegacyIcon name="tree-folder" size={14} />, selectable: false,
         children: topLevel,
       });
     }
@@ -130,26 +130,26 @@ export default function SidebarTree({
         return d > 0 ? `${d}d ${h}h` : `${h}h`;
       };
       items.push({
-        title: t('sidebar.statistics'), key: 'statistics', icon: <LegacyIcon name="tree-chart" size={14} />,
+        title: t('sidebar.statistics'), key: 'statistics', icon: <LegacyIcon name="tree-chart" size={14} />, selectable: false,
         children: [
           {
-            title: t('sidebar.cumulative'), key: 'cumulative-stats', icon: <LegacyIcon name="tree-folder" size={14} />,
+            title: t('sidebar.cumulative'), key: 'cumulative-stats', icon: <LegacyIcon name="tree-folder" size={14} />, selectable: false,
             children: [
-              { title: `${t('sidebar.uploaded')}: ${formatSize(cs.uploadedBytes)}`, key: 'uploadedBytes', icon: <span style={{ width: 14, display: 'inline-block' }} /> },
-              { title: `${t('sidebar.downloaded')}: ${formatSize(cs.downloadedBytes)}`, key: 'downloadedBytes', icon: <span style={{ width: 14, display: 'inline-block' }} /> },
-              { title: `${t('sidebar.files')}: ${cs.filesAdded}`, key: 'filesAdded', icon: <span style={{ width: 14, display: 'inline-block' }} /> },
-              { title: `${t('sidebar.sessions')}: ${cs.sessionCount}`, key: 'sessionCount', icon: <span style={{ width: 14, display: 'inline-block' }} /> },
-              { title: `${t('sidebar.activeTime')}: ${fmtSecs(cs.secondsActive)}`, key: 'secondsActive', icon: <span style={{ width: 14, display: 'inline-block' }} /> },
+              { title: `${t('sidebar.uploaded')}: ${formatSize(cs.uploadedBytes)}`, key: 'uploadedBytes', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
+              { title: `${t('sidebar.downloaded')}: ${formatSize(cs.downloadedBytes)}`, key: 'downloadedBytes', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
+              { title: `${t('sidebar.files')}: ${cs.filesAdded}`, key: 'filesAdded', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
+              { title: `${t('sidebar.sessions')}: ${cs.sessionCount}`, key: 'sessionCount', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
+              { title: `${t('sidebar.activeTime')}: ${fmtSecs(cs.secondsActive)}`, key: 'secondsActive', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
             ],
           },
           {
-            title: t('sidebar.current'), key: 'current-stats', icon: <LegacyIcon name="tree-folder" size={14} />,
+            title: t('sidebar.current'), key: 'current-stats', icon: <LegacyIcon name="tree-folder" size={14} />, selectable: false,
             children: [
-              { title: `${t('sidebar.uploaded')}: ${formatSize(cur.uploadedBytes)}`, key: 'current-uploadedBytes', icon: <span style={{ width: 14, display: 'inline-block' }} /> },
-              { title: `${t('sidebar.downloaded')}: ${formatSize(cur.downloadedBytes)}`, key: 'current-downloadedBytes', icon: <span style={{ width: 14, display: 'inline-block' }} /> },
-              { title: `${t('sidebar.files')}: ${cur.filesAdded}`, key: 'current-filesAdded', icon: <span style={{ width: 14, display: 'inline-block' }} /> },
-              { title: `${t('sidebar.sessions')}: ${cur.sessionCount}`, key: 'current-sessionCount', icon: <span style={{ width: 14, display: 'inline-block' }} /> },
-              { title: `${t('sidebar.activeTime')}: ${fmtSecs(cur.secondsActive)}`, key: 'current-secondsActive', icon: <span style={{ width: 14, display: 'inline-block' }} /> },
+              { title: `${t('sidebar.uploaded')}: ${formatSize(cur.uploadedBytes)}`, key: 'current-uploadedBytes', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
+              { title: `${t('sidebar.downloaded')}: ${formatSize(cur.downloadedBytes)}`, key: 'current-downloadedBytes', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
+              { title: `${t('sidebar.files')}: ${cur.filesAdded}`, key: 'current-filesAdded', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
+              { title: `${t('sidebar.sessions')}: ${cur.sessionCount}`, key: 'current-sessionCount', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
+              { title: `${t('sidebar.activeTime')}: ${fmtSecs(cur.secondsActive)}`, key: 'current-secondsActive', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
             ],
           },
         ],
@@ -160,7 +160,7 @@ export default function SidebarTree({
     // config label; selecting filters torrents by RPC `labels` field.
     if (userLabels.length > 0) {
       items.push({
-        title: t('sidebar.labels'), key: 'labels', icon: <LegacyIcon name="tree-labels" size={14} />,
+        title: t('sidebar.labels'), key: 'labels', icon: <LegacyIcon name="tree-labels" size={14} />, selectable: false,
         children: userLabels.map((l) => ({
           title: l.name,
           key: `label-${l.name}`,

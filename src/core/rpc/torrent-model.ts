@@ -84,7 +84,7 @@ export function addTrackerInfo(
     for (const t of trackerStats) {
       const lastResult = t.lastAnnounceResult.toLowerCase();
       const name = extractTrackerName(t.host);
-      const id = 'tracker-' + name.replace(/\./g, '-');
+      const id = 'tracker-' + encodeURIComponent(name);
 
       let tracker = trackers[id];
       if (!tracker) {
@@ -138,6 +138,14 @@ export function addTrackerInfo(
     item.leecher = item.leecherCount + ' (' + item.peersGettingFromUs + ')';
     item.seeder = item.seederCount + ' (' + item.peersSendingToUs + ')';
     item.trackers = trackerNames.join(';');
+  } else {
+    // No trackers left: the merge would otherwise carry stale derived
+    // values forward forever (ghost Warning-bucket entries).
+    item.warning = '';
+    item.nextAnnounceTime = undefined;
+    item.leecher = '';
+    item.seeder = '';
+    item.trackers = '';
   }
 }
 

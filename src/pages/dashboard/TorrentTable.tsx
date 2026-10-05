@@ -143,7 +143,11 @@ export default function TorrentTable({
   onRowSelect, selectedTorrentId, sortState, onSortChange,
 }: Props) {
   const { t } = useTranslation();
-  const [columnWidths, setColumnWidths] = useState<Record<string, number>>({});
+  // Persisted like visibility — old UI kept user column widths across reloads
+  const [columnWidths, setColumnWidths] = useState<Record<string, number>>(() => {
+    try { return JSON.parse(localStorage.getItem('tr-web-control-col-widths') ?? '{}'); }
+    catch { return {}; }
+  });
   const [visibleColumns, setVisibleColumns] = useState<string[]>(loadVisibleColumns);
   const [colMenuState, setColMenuState] = useState<{ x: number; y: number } | null>(null);
   // User label palette (name → color/description) for rendering the Labels column
@@ -154,7 +158,11 @@ export default function TorrentTable({
 
   const handleResize = useCallback((key: string) =>
     (_e: React.SyntheticEvent, { size }: ResizeCallbackData) => {
-      setColumnWidths((prev) => ({ ...prev, [key]: Math.max(24, size.width) }));
+      setColumnWidths((prev) => {
+        const next = { ...prev, [key]: Math.max(24, size.width) };
+        try { localStorage.setItem('tr-web-control-col-widths', JSON.stringify(next)); } catch { /* full */ }
+        return next;
+      });
     }, []);
 
   // Resolve current width (user-resized or default)

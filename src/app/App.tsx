@@ -1,7 +1,9 @@
 import { Component, useEffect } from 'react';
 import { HashRouter, useRoutes } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ConfigProvider, App as AntApp, Typography } from 'antd';
+import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+// static `message` (not App.useApp): QueryCache lives at module scope, before
+// any React context — fine for a throttled error toast.
+import { ConfigProvider, App as AntApp, Typography, message } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import enUS from 'antd/locale/en_US';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +17,20 @@ import DropZone from '@/components/DropZone';
 
 const { Paragraph } = Typography;
 
+// Global query error surface — the boot screen covers start-up failures and
+// mutations toast locally, but a sustained runtime RPC failure (daemon
+// restart, network blip) otherwise leaves the UI frozen with zero indication.
+let lastToastAt = 0;
 const queryClient = new QueryClient({
+  queryCache: new QueryCache({
+    onError: (error) => {
+      const now = Date.now();
+      if (now - lastToastAt > 10_000) { // throttle — polls retry every 5s
+        lastToastAt = now;
+        void message.error(error instanceof Error ? error.message : String(error));
+      }
+    },
+  }),
   defaultOptions: {
     queries: { refetchOnWindowFocus: false, retry: 2, staleTime: 5000 },
   },

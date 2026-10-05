@@ -45,9 +45,6 @@ describe('formatSpeed', () => {
     expect(formatSpeed(1024)).toBe('1.0 KB/s');
   });
 
-  it('formats bits per second', () => {
-    expect(formatSpeed(1, 'bits')).toBe('8 Bps');
-  });
 });
 
 describe('formatRemainingTime', () => {

@@ -232,7 +232,8 @@
     "complete": "Complete",
     "piecesAvailable": "pieces available",
     "selectPrompt": "Select a torrent to view details",
-    "attribute": "Attribute"
+    "attribute": "Attribute",
+    "loadingTab": "Loading…"
   },
   "status": {
     "torrents": "Torrents",
@@ -352,7 +353,8 @@
     "ok": "Replace",
     "cancel": "Cancel",
     "done": "Tracker replaced",
-    "failed": "Failed to replace tracker"
+    "failed": "Failed to replace tracker",
+    "notFound": "The tracker URL was not found on the selected torrents"
   },
   "setLabels": {
     "title": "Set Labels",
@@ -517,5 +519,18 @@
     "webControl": "Web Control: ",
     "copyright": "Copyright (c) 2012-2019 栽培者",
     "thanks": "Thanks to "
+  },
+  "dropzone": {
+    "title": "Drop .torrent files here to add them",
+    "esc": "Press Esc to cancel",
+    "none": "No .torrent files found",
+    "adding": "Adding {{count}} torrent(s)…",
+    "added": "Added {{ok}}/{{total}} torrent(s) — {{failed}} failed",
+    "addedOk": "Added {{count}} torrent(s)",
+    "addedFail": "Failed to add all torrents"
+  },
+  "blocklist": {
+    "updated": "Blocklist updated",
+    "failed": "Blocklist update failed"
   }
 }
