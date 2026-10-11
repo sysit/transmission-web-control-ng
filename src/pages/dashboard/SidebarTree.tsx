@@ -8,6 +8,13 @@ import { TorrentStatus } from '@/core/rpc/rpc-types';
 import { useConfigStore } from '@/core/config/config-store';
 import { formatSize } from '@/lib/format';
 
+/** Old resetNavTorrentStatus: a "等待中" child hangs under the status node
+ *  only while its wait-count is non-zero. */
+function waitChildren(count: number, key: string, t: (k: string) => string): TreeDataNode[] | undefined {
+  if (count <= 0) return undefined;
+  return [{ title: `${t('sidebar.wait')} (${count})`, key, icon: <LegacyIcon name="tree-wait" size={14} /> }];
+}
+
 interface Props {
   collection: TorrentCollection | null;
   trackers: Record<string, TrackerInfo>;
@@ -27,8 +34,12 @@ export default function SidebarTree({
   const seededCount = collection?.status[TorrentStatus.SEED]?.length ?? 0;
   const downloadingCount = collection?.status[TorrentStatus.DOWNLOAD]?.length ?? 0;
   const pausedCount = collection?.status[TorrentStatus.STOPPED]?.length ?? 0;
-  const checkingCount = (collection?.status[TorrentStatus.CHECK]?.length ?? 0) +
-    (collection?.status[TorrentStatus.CHECK_WAIT]?.length ?? 0);
+  // Old UI: check counts only active checks; each wait state hangs under its
+  // parent as a dynamic "等待中" child (hidden when the count is 0).
+  const checkingCount = collection?.status[TorrentStatus.CHECK]?.length ?? 0;
+  const downloadWaitCount = collection?.status[TorrentStatus.DOWNLOAD_WAIT]?.length ?? 0;
+  const seedWaitCount = collection?.status[TorrentStatus.SEED_WAIT]?.length ?? 0;
+  const checkWaitCount = collection?.status[TorrentStatus.CHECK_WAIT]?.length ?? 0;
   const activeCount = collection?.actively.length ?? 0;
   const errorCount = collection?.error.length ?? 0;
   const warningCount = collection?.warning.length ?? 0;
@@ -43,10 +54,13 @@ export default function SidebarTree({
         title: `${t('sidebar.all')} (${collection.count}) — ${formatSize(collection.totalSize)}`,
         key: 'all', icon: <LegacyIcon name="tree-home" size={14} />,
         children: [
-          { title: `${t('sidebar.downloading')} (${downloadingCount})`, key: 'downloading', icon: <LegacyIcon name="tree-download" size={14} /> },
-          { title: `${t('sidebar.seeding')} (${seededCount})`, key: 'sending', icon: <LegacyIcon name="tree-seed" size={14} /> },
+          { title: `${t('sidebar.downloading')} (${downloadingCount})`, key: 'downloading', icon: <LegacyIcon name="tree-download" size={14} />,
+            children: waitChildren(downloadWaitCount, 'downloadwait', t) },
+          { title: `${t('sidebar.seeding')} (${seededCount})`, key: 'sending', icon: <LegacyIcon name="tree-seed" size={14} />,
+            children: waitChildren(seedWaitCount, 'seedwait', t) },
           { title: `${t('sidebar.paused')} (${pausedCount})`, key: 'paused', icon: <LegacyIcon name="tree-pause" size={14} /> },
-          { title: `${t('sidebar.checking')} (${checkingCount})`, key: 'check', icon: <LegacyIcon name="tree-check" size={14} /> },
+          { title: `${t('sidebar.checking')} (${checkingCount})`, key: 'check', icon: <LegacyIcon name="tree-check" size={14} />,
+            children: waitChildren(checkWaitCount, 'checkwait', t) },
           { title: `${t('sidebar.actively')} (${activeCount})`, key: 'actively', icon: <LegacyIcon name="tree-actively" size={14} /> },
           { title: `${t('sidebar.error')} (${errorCount})`, key: 'error', icon: <LegacyIcon name="tree-error" size={14} /> },
           { title: `${t('sidebar.warning')} (${warningCount})`, key: 'warning', icon: <LegacyIcon name="tree-warning" size={14} /> },
@@ -78,7 +92,7 @@ export default function SidebarTree({
         const segments = normalized.split('/').filter(Boolean);
         const name = segments[segments.length - 1] || normalized || '?';
         const node: TreeDataNode = {
-          title: `${name} (${f.count})`,
+          title: `${name} (${f.count})${f.size ? ` [${formatSize(f.size)}]` : ''}`,
           key: f.nodeid,
           icon: <LegacyIcon name="tree-folder" size={14} />,
           children: [],
@@ -170,7 +184,7 @@ export default function SidebarTree({
     }
 
     return items;
-  }, [collection, trackers, sessionStats, t, userLabels, downloadingCount, seededCount, pausedCount, checkingCount, activeCount, errorCount, warningCount]);
+  }, [collection, trackers, sessionStats, t, userLabels, downloadingCount, seededCount, pausedCount, checkingCount, downloadWaitCount, seedWaitCount, checkWaitCount, activeCount, errorCount, warningCount]);
 
   useEffect(() => {
     if (collection && !hasExpandedRef.current) {

@@ -144,8 +144,14 @@ export default function DashboardPage() {
         case 'paused':
           list = collection.status[TorrentStatus.STOPPED] ?? []; break;
         case 'check':
-          list = [...(collection.status[TorrentStatus.CHECK] ?? []),
-                 ...(collection.status[TorrentStatus.CHECK_WAIT] ?? [])]; break;
+          list = collection.status[TorrentStatus.CHECK] ?? []; break;
+        // wait states hang under their parents in the sidebar (old loadTorrentToList)
+        case 'downloadwait':
+          list = collection.status[TorrentStatus.DOWNLOAD_WAIT] ?? []; break;
+        case 'seedwait':
+          list = collection.status[TorrentStatus.SEED_WAIT] ?? []; break;
+        case 'checkwait':
+          list = collection.status[TorrentStatus.CHECK_WAIT] ?? []; break;
         case 'actively': list = collection.actively; break;
         case 'error': list = collection.error; break;
         case 'warning': list = collection.warning; break;

@@ -31,7 +31,8 @@
     "collapsePanel": "收起",
     "copyPaths": "Copy Paths",
     "labels": "用户标签",
-    "navigation": "导航"
+    "navigation": "导航",
+    "wait": "等待中"
   },
   "table": {
     "name": "名称",

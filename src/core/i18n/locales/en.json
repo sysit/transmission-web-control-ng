@@ -31,7 +31,8 @@
     "collapsePanel": "Collapse",
     "copyPaths": "Copy Paths",
     "labels": "Labels",
-    "navigation": "Navigation"
+    "navigation": "Navigation",
+    "wait": "Waiting"
   },
   "table": {
     "name": "Name",
