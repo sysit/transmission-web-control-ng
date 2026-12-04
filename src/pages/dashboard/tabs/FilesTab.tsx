@@ -5,7 +5,6 @@ import { useState, useMemo, useCallback } from 'react';
 import { Table, Button, Progress, Input, Dropdown, Space } from 'antd';
 import { App } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { useQueryClient } from '@tanstack/react-query';
 import type { ColumnsType } from 'antd/es/table';
 import type { TorrentFile, TorrentFileStat } from '@/core/rpc/rpc-types';
 import { exec as rpcExec } from '@/core/rpc/transmission-client';
@@ -39,7 +38,6 @@ const PRIORITY_LABELS: Record<number, string> = {
 export default function FilesTab({ torrentId, torrentName, files, fileStats }: Props) {
   const { t } = useTranslation();
   const { message } = App.useApp();
-  const qc = useQueryClient();
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const [filterText, setFilterText] = useState('');
   const [saving, setSaving] = useState(false);
@@ -83,14 +81,14 @@ export default function FilesTab({ torrentId, torrentName, files, fileStats }: P
   const callSetFiles = useCallback(async (args: Record<string, unknown>) => {
     setSaving(true);
     try {
+      // refetch of this detail query is triggered by exec()'s mutation hook
       await rpcExec({ method: 'torrent-set', arguments: { ids: [torrentId], ...args } });
-      qc.invalidateQueries({ queryKey: ['torrent', 'detail', torrentId] });
     } catch (e) {
       message.error(e instanceof Error ? e.message : t('files.failed'));
     } finally {
       setSaving(false);
     }
-  }, [torrentId, message, qc, t]);
+  }, [torrentId, message, t]);
 
   const handleAllow = () => {
     const indices = selectedRowKeys.map(Number);
@@ -138,7 +136,7 @@ export default function FilesTab({ torrentId, torrentName, files, fileStats }: P
         ? <LegacyIcon name="ok" size={12} style={{ color: '#52c41a' }} />
         : <LegacyIcon name="cancel" size={12} style={{ color: '#ff4d4f' }} />,
     },
-    { title: 'Priority', dataIndex: 'priority', key: 'priority', width: 60,
+    { title: t('files.priority'), dataIndex: 'priority', key: 'priority', width: 60,
       render: (v: number) => {
         const colors: Record<number, string> = { 1: '#52c41a', 0: '#999', [-1]: '#faad14' };
         return <span style={{ color: colors[v] ?? '#999' }}>

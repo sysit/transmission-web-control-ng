@@ -8,22 +8,13 @@ import { useTranslation } from 'react-i18next';
 import { exec as rpcExec } from '@/core/rpc/transmission-client';
 import { useConfigStore } from '@/core/config/config-store';
 import type { UserLabel } from '@/core/config/config-store';
+import { labelTextColor } from '@/lib/color';
 
 interface Props {
   open: boolean;
   ids: number[];
   currentLabels: string[];
   onClose: () => void;
-}
-
-/** Luminance-based text color — matches old getGrayLevel()>0.5 → white text */
-function textColor(hex: string): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return '#000';
-  const n = parseInt(m[1], 16);
-  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-  const gray = 0.299 * r + 0.587 * g + 0.114 * b;
-  return gray > 0.5 ? '#000' : '#fff';
 }
 
 export default function SetLabelsDialog({ open, ids, currentLabels, onClose }: Props) {
@@ -45,7 +36,7 @@ export default function SetLabelsDialog({ open, ids, currentLabels, onClose }: P
       onClick={onSelect}
       style={{
         display: 'inline-block', margin: 4, padding: '3px 10px', borderRadius: 2,
-        background: l.color, color: textColor(l.color), cursor: 'pointer',
+        background: l.color, color: labelTextColor(l.color), cursor: 'pointer',
         fontSize: 12, userSelect: 'none',
       }}>
       {l.name}

@@ -6,11 +6,8 @@ import {
   getSessionStats,
   getSessionConfig,
   getFreeSpace,
-  addTorrentFromUrl,
   addTorrentFromFile,
   removeTorrent,
-  setTorrent,
-  setTorrentLocation,
   startTorrent,
   stopTorrent,
 } from '@/core/rpc/transmission-client';
@@ -85,76 +82,44 @@ export function useSessionConfig() {
   });
 }
 
+// Free space moves as downloads grow — without a refetch interval it was
+// fetched once per session and went stale for hours.
+const FREE_SPACE_REFRESH_MS = 60_000;
+
 export function useFreeSpace(path: string | undefined) {
   return useQuery({
     queryKey: ['session', 'free-space', path],
     queryFn: () => getFreeSpace(path!),
     enabled: !!path,
-    staleTime: 60000,
+    staleTime: 60_000,
+    refetchInterval: FREE_SPACE_REFRESH_MS,
   });
 }
 
 // ---- Mutations ----
-
-export function useAddTorrentUrl() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ url, savePath, paused }: { url: string; savePath?: string; paused?: boolean }) =>
-      addTorrentFromUrl(url, savePath, paused),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['torrents'] }),
-  });
-}
+// No per-hook invalidation: exec() reports every successful mutation through
+// onRpcMutation (wired in App.tsx), which already refetches ['torrents'].
 
 export function useAddTorrentFile() {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ metainfo, savePath, paused }: { metainfo: string; savePath?: string; paused?: boolean }) =>
       addTorrentFromFile(metainfo, savePath, paused),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['torrents'] }),
   });
 }
 
 export function useRemoveTorrent() {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ ids, deleteData }: { ids: number[]; deleteData?: boolean }) =>
       removeTorrent(ids, deleteData),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['torrents'] }),
-  });
-}
-
-export function useSetTorrent() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ ids, args }: { ids: number[]; args: Record<string, unknown> }) =>
-      setTorrent(ids, args),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['torrents'] }),
-  });
-}
-
-export function useSetTorrentLocation() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ ids, location, move }: { ids: number[]; location: string; move?: boolean }) =>
-      setTorrentLocation(ids, location, move ?? false),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['torrents'] }),
   });
 }
 
 export function useStartTorrent() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (ids: number[]) => startTorrent(ids),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['torrents'] }),
-  });
+  return useMutation({ mutationFn: (ids: number[]) => startTorrent(ids) });
 }
 
 export function useStopTorrent() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (ids: number[]) => stopTorrent(ids),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['torrents'] }),
-  });
+  return useMutation({ mutationFn: (ids: number[]) => stopTorrent(ids) });
 }
 
 // "Fully loaded" is derived from the cached detail query itself, NOT a

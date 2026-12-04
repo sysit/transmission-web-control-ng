@@ -17,11 +17,18 @@ function base64Utf8(s: string): string {
 
 class Session {
   private sessionId: string = '';
-  private rpcPath: string;
+  private rpcUrl: URL;
   private headers: Record<string, string> = {};
 
   constructor(config: SessionConfig) {
-    this.rpcPath = config.rpcPath;
+    // Resolve once against the page URL. fetch() refuses a URL that embeds
+    // credentials ("Request cannot be constructed from a URL that includes
+    // credentials"), and a page opened as http://user:pass@host/ — the usual
+    // way to skip the basic-auth prompt — carries them in document.baseURI.
+    // Strip them; the browser reuses the credentials it cached for the page.
+    this.rpcUrl = new URL(config.rpcPath, document.baseURI);
+    this.rpcUrl.username = '';
+    this.rpcUrl.password = '';
     if (config.username && config.password) {
       this.headers['Authorization'] =
         'Basic ' + base64Utf8(config.username + ':' + config.password);
@@ -46,8 +53,8 @@ class Session {
     return { ...this.headers };
   }
 
-  getRpcPath(): string {
-    return this.rpcPath;
+  getRpcPath(): URL {
+    return this.rpcUrl;
   }
 
   /**
@@ -60,7 +67,7 @@ class Session {
 
     let response: Response;
     try {
-      response = await fetch(this.rpcPath, {
+      response = await fetch(this.rpcUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

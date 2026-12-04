@@ -12,6 +12,7 @@ import i18nInstance from '@/core/i18n';
 import { useSessionConfig } from '@/hooks/useTorrents';
 import { exec as rpcExec } from '@/core/rpc/transmission-client';
 import { useConfigStore, resetConfig } from '@/core/config/config-store';
+import { useAppTheme } from '@/app/ThemeContext';
 import UserLabelsTab from './UserLabelsTab';
 import ImportConfigDialog from './dialogs/ImportConfigDialog';
 
@@ -23,10 +24,11 @@ interface Props {
 }
 
 export default function SettingsDialog({ open, onClose }: Props) {
-  const { data: sessionConfig, isLoading } = useSessionConfig();
+  const { data: sessionConfig, isLoading, refetch } = useSessionConfig();
   const { message } = App.useApp();
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const { setThemeName } = useAppTheme();
   const [saving, setSaving] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [form] = Form.useForm();
@@ -56,7 +58,9 @@ export default function SettingsDialog({ open, onClose }: Props) {
     const values = form.getFieldsValue();
     const changes: Record<string, unknown> = {};
 
-    for (const [key, value] of Object.entries(values)) {
+    for (const [key, raw] of Object.entries(values)) {
+      // a stray trailing space in a path or URL is never what the user meant
+      const value = typeof raw === 'string' ? raw.trim() : raw;
       if (sessionConfig && value !== (sessionConfig as unknown as Record<string, unknown>)[key]) {
         changes[key] = value;
       }
@@ -110,7 +114,16 @@ export default function SettingsDialog({ open, onClose }: Props) {
   // (staleTime), and XOR-ing against it would un-set previously clicked days.
   const [altSpeedTimeDay, setAltSpeedTimeDay] = useState<number | null>(null);
   const altSpeedDayMask = altSpeedTimeDay ?? sessionConfig?.['alt-speed-time-day'] ?? 0;
-  const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const weekdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+    .map((k) => t(`settings.weekday.${k}`));
+
+  // session-get is not polled — the cache holds whatever was fetched at
+  // startup, so a dialog opened hours later showed (and diffed against)
+  // stale values. Refresh on open; the seeding effect above re-runs when the
+  // fresh copy lands. Drop the local day mask for the same reason.
+  useEffect(() => {
+    if (open) { setAltSpeedTimeDay(null); void refetch(); }
+  }, [open, refetch]);
 
   const tabItems = [
     {
@@ -373,12 +386,16 @@ export default function SettingsDialog({ open, onClose }: Props) {
                   type={(altSpeedDayMask & (1 << i)) ? 'primary' : 'default'}
                   disabled={!altSpeedTimeEnabled}
                   onClick={async () => {
-                    const newDay = altSpeedDayMask ^ (1 << i);
+                    const prev = altSpeedDayMask;
+                    const newDay = prev ^ (1 << i);
                     setAltSpeedTimeDay(newDay);
                     try {
                       await rpcExec({ method: 'session-set', arguments: { 'alt-speed-time-day': newDay } });
                       message.success(t('settings.savedDay', { day }));
-                    } catch { message.error(t('settings.failed')); }
+                    } catch {
+                      setAltSpeedTimeDay(prev); // the daemon still has the old mask
+                      message.error(t('settings.failed'));
+                    }
                   }}
                   className="settings-dialog-day-btn">{day}</Button>
               ))}
@@ -417,10 +434,6 @@ export default function SettingsDialog({ open, onClose }: Props) {
           <Form.Item label={t('settings.showFreeSpace')}>
             <Switch size="small" checked={localConfig.showFreeSpace}
               onChange={(v) => useConfigStore.setState({ showFreeSpace: v })} />
-          </Form.Item>
-          <Form.Item label={t('settings.allowEditPath')}>
-            <Switch size="small" checked={localConfig.allowEditPath}
-              onChange={(v) => useConfigStore.setState({ allowEditPath: v })} />
           </Form.Item>
 
           <Divider className="settings-dialog-divider" />
@@ -477,6 +490,8 @@ export default function SettingsDialog({ open, onClose }: Props) {
             <Button size="small" onClick={() => {
               if (confirm(t('settings.restoreConfirm'))) {
                 resetConfig();
+                // the UI theme lives outside the store (its own localStorage key)
+                setThemeName('default');
                 onClose();
               }
             }}>{t('settings.restoreDefaults')}</Button>

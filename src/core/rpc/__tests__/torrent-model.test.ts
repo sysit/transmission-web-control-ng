@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   categorizeTorrents,
-  searchTorrents,
-  getErrorIds,
   addTrackerInfo,
   TORRENT_FIELDS_BASE,
   TORRENT_FIELDS_CONFIG,
@@ -78,6 +76,14 @@ describe('TORRENT_FIELDS_BASE', () => {
     expect(TORRENT_FIELDS_BASE).toContain('totalSize');
     expect(TORRENT_FIELDS_BASE).toContain('percentDone');
   });
+
+  // The Speed Limit dialog prefills from the list poll. Missing limit fields
+  // here read as "unlimited" and get written back as such on Apply.
+  it('carries the per-torrent limits the Speed Limit dialog prefills from', () => {
+    for (const field of ['downloadLimited', 'downloadLimit', 'uploadLimited', 'uploadLimit', 'peer-limit']) {
+      expect(TORRENT_FIELDS_BASE).toContain(field);
+    }
+  });
 });
 
 describe('TORRENT_FIELDS_CONFIG', () => {
@@ -120,6 +126,12 @@ describe('categorizeTorrents', () => {
     const result = categorizeTorrents({}, {}, [t], [], {}, []);
     expect(result.collection.paused).toHaveLength(1);
     expect(result.collection.downloading).toHaveLength(0);
+  });
+
+  it('derives completeSize from totalSize - leftUntilDone', () => {
+    const t = makeTorrent({ id: 1, totalSize: 1000, leftUntilDone: 250 });
+    const result = categorizeTorrents({}, {}, [t], [], {}, []);
+    expect(result.collection.all[1].completeSize).toBe(750);
   });
 
   it('categorizes downloading torrent as active', () => {
@@ -219,65 +231,5 @@ describe('addTrackerInfo', () => {
     addTrackerInfo(t, trackers);
     expect(t.leecherCount).toBe(0);
     expect(t.seederCount).toBe(0);
-  });
-});
-
-describe('searchTorrents', () => {
-  const t1 = makeTorrent({ id: 1, name: 'Ubuntu Linux ISO' });
-  const t2 = makeTorrent({ id: 2, name: 'Debian ISO' });
-  const t3 = makeTorrent({ id: 3, name: 'Arch Linux' });
-
-  it('returns empty array for empty keyword', () => {
-    expect(searchTorrents('', [t1, t2])).toEqual([]);
-  });
-
-  it('returns matching torrents', () => {
-    const results = searchTorrents('linux', [t1, t2, t3]);
-    expect(results).toHaveLength(2);
-  });
-
-  it('is case-insensitive', () => {
-    const results = searchTorrents('DEBIAN', [t1, t2, t3]);
-    expect(results).toHaveLength(1);
-    expect(results[0].id).toBe(2);
-  });
-
-  it('accepts Record source', () => {
-    const source = { 1: t1, 2: t2, 3: t3 };
-    const results = searchTorrents('ubuntu', source);
-    expect(results).toHaveLength(1);
-  });
-});
-
-describe('getErrorIds', () => {
-  it('returns ids of torrents with errors', () => {
-    const t1 = makeTorrent({ id: 1, status: TorrentStatus.DOWNLOAD, error: 0 });
-    const t2 = makeTorrent({ id: 2, status: TorrentStatus.DOWNLOAD, error: 1 });
-    expect(getErrorIds([t1, t2])).toEqual([2]);
-  });
-
-  it('returns ids of torrents with warnings', () => {
-    const t1 = makeTorrent({ id: 1, status: TorrentStatus.DOWNLOAD, warning: 'could not connect to tracker' });
-    const t2 = makeTorrent({ id: 2, status: TorrentStatus.DOWNLOAD });
-    expect(getErrorIds([t1, t2])).toEqual([1]);
-  });
-
-  it('excludes stopped torrents', () => {
-    const t1 = makeTorrent({ id: 1, status: TorrentStatus.STOPPED, error: 1 });
-    const t2 = makeTorrent({ id: 2, status: TorrentStatus.DOWNLOAD, error: 1 });
-    expect(getErrorIds([t1, t2])).toEqual([2]);
-  });
-
-  it('returns empty when no torrent has error or warning', () => {
-    const t = makeTorrent({ id: 1, status: TorrentStatus.DOWNLOAD, error: 0 });
-    expect(getErrorIds([t])).toEqual([]);
-  });
-
-  it('filters by nextAnnounceTime when needUpdateOnly', () => {
-    const future = Date.now() / 1000 + 3600;
-    const past = Date.now() / 1000 - 3600;
-    const t1 = makeTorrent({ id: 1, status: TorrentStatus.DOWNLOAD, error: 1, nextAnnounceTime: future });
-    const t2 = makeTorrent({ id: 2, status: TorrentStatus.DOWNLOAD, error: 1, nextAnnounceTime: past });
-    expect(getErrorIds([t1, t2], true)).toEqual([2]);
   });
 });

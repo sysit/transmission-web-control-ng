@@ -89,7 +89,8 @@ export const ICON_MAP: Record<string, IconDef> = {
   'tree-download':     { className: 'tr-icon-download',      alt: 'Downloading' },
   'tree-seed':         { className: 'tr-icon-upload',        alt: 'Seeding' },
   'tree-pause':        { className: 'tr-icon-pause2',        alt: 'Paused' },
-  'tree-check':        { className: 'tr-icon-wait',          alt: 'Checking' },
+  'tree-check':        { className: 'tr-icon-data-check',    alt: 'Checking' },   // legacy Checking node glyph
+  'tree-wait':         { className: 'tr-icon-wait',          alt: 'Waiting' },
   'tree-actively':     { className: 'tr-icon-actively',      alt: 'Active' },
   'tree-error':        { className: 'tr-icon-errors',        alt: 'Error' },
   'tree-errors':       { className: 'tr-icon-errors',        alt: 'Errors' },

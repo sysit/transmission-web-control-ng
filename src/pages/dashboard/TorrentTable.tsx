@@ -1,4 +1,4 @@
-import { useMemo, useState, useCallback } from 'react';
+import { useMemo, useState, useCallback, useLayoutEffect, useRef } from 'react';
 import { Table, Checkbox } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { ResizeCallbackData } from 'react-resizable';
@@ -6,10 +6,10 @@ import { useTranslation } from 'react-i18next';
 import type { Torrent } from '@/core/rpc/rpc-types';
 import { TorrentStatus } from '@/core/rpc/rpc-types';
 import {
-  formatSize, formatSpeed, formatRemainingTime, formatDate,
+  formatSize, formatSpeed, formatRatio, formatRemainingTime, formatDate,
 } from '@/lib/format';
+import { labelTextColor } from '@/lib/color';
 import ResizableTitle from '@/components/ResizableTitle';
-import LegacyIcon from '@/components/LegacyIcon';
 import { useConfigStore } from '@/core/config/config-store';
 
 interface Props {
@@ -26,17 +26,24 @@ interface Props {
   onSortChange?: (s: SortState | null) => void;
 }
 
-/** Old UI colors the row icon by state: blue ↓ downloading, green ↑ seeding,
- *  gray ■ paused, orange checking. */
-const STATUS_ICON_COLORS: Record<number, string> = {
-  [TorrentStatus.DOWNLOAD]: '#1E90D6',
-  [TorrentStatus.DOWNLOAD_WAIT]: '#1E90D6',
-  [TorrentStatus.SEED]: '#4CAF50',
-  [TorrentStatus.SEED_WAIT]: '#4CAF50',
-  [TorrentStatus.STOPPED]: '#9E9E9E',
-  [TorrentStatus.CHECK]: '#FF9800',
-  [TorrentStatus.CHECK_WAIT]: '#FF9800',
-};
+/** ~100 years: the "no estimate" sentinel for a stalled torrent (see torrent-model). */
+const NO_ETA_MS = 3153600000000;
+
+/**
+ * The 16px status PNG left of the torrent name — the legacy getTorrentNameBar:
+ * error and warning replace the state icon, the wait states share "wait".
+ */
+function statusIconClass(torrent: Torrent): string {
+  if (torrent.error !== 0) return 'icon-exclamation';
+  if (torrent.warning) return 'icon-warning-type1';
+  switch (torrent.status) {
+    case TorrentStatus.STOPPED: return 'icon-pause-small';
+    case TorrentStatus.CHECK: return 'icon-checking';
+    case TorrentStatus.DOWNLOAD: return 'icon-down';
+    case TorrentStatus.SEED: return 'icon-up';
+    default: return 'icon-wait';
+  }
+}
 
 // i18n keys for status labels (translated at render time)
 const STATUS_MAP: Record<number, [string, string]> = {
@@ -48,25 +55,6 @@ const STATUS_MAP: Record<number, [string, string]> = {
   [TorrentStatus.SEED_WAIT]: ['statusSdWait', '#87d068'],
   [TorrentStatus.SEED]: ['statusSeeding', '#87d068'],
 };
-
-/** Map torrent status to the icon name used before the torrent name */
-function statusIconName(status: number): string {
-  switch (status) {
-    case TorrentStatus.DOWNLOAD:
-    case TorrentStatus.DOWNLOAD_WAIT:
-      return 'status-download';
-    case TorrentStatus.SEED:
-    case TorrentStatus.SEED_WAIT:
-      return 'status-seeding';
-    case TorrentStatus.STOPPED:
-      return 'status-paused';
-    case TorrentStatus.CHECK:
-    case TorrentStatus.CHECK_WAIT:
-      return 'status-checking';
-    default:
-      return 'tree-home';
-  }
-}
 
 function progressBarClass(status: number): string {
   switch (status) {
@@ -203,13 +191,18 @@ export default function TorrentTable({
     });
   }, []);
 
-  // Select-all / select-one
+  // Select-all / select-one. The header checkbox acts on the current page
+  // only: checking adds the page to the selection, unchecking removes it.
+  // Replacing the whole selection silently dropped picks from other pages.
   const allSelected = torrents.length > 0 && torrents.every((t) => selectedIds.includes(t.id));
   const someSelected = selectedIds.length > 0 && !allSelected;
 
   const handleSelectAll = useCallback((checked: boolean) => {
-    onSelectionChange(checked ? torrents.map((t) => t.id) : []);
-  }, [torrents, onSelectionChange]);
+    const pageIds = torrents.map((t) => t.id);
+    onSelectionChange(checked
+      ? [...new Set([...selectedIds, ...pageIds])]
+      : selectedIds.filter((id) => !pageIds.includes(id)));
+  }, [torrents, selectedIds, onSelectionChange]);
 
   const handleSelectOne = useCallback((id: number, checked: boolean) => {
     onSelectionChange(checked
@@ -253,11 +246,11 @@ export default function TorrentTable({
           title: t('table.name'), dataIndex: 'name', key: 'name', width: getWidth('name'), ellipsis: true,
           sorter: (a, b) => a.name.localeCompare(b.name),
           ...hc('name'),
+          // Legacy tip: name, then the save path (and the warning / error text)
           render: (name: string, record: Torrent) => (
-            <span className="torrent-name-link"
-              onContextMenu={(e) => { e.preventDefault(); onContextMenu(record, e); }}>
-              <LegacyIcon name={statusIconName(record.status)} size={14}
-                style={{ marginRight: 4, color: STATUS_ICON_COLORS[record.status] ?? undefined }} />
+            <span className={`torrent-name-link iconlabel ${statusIconClass(record)}`}
+              title={[name, record.downloadDir, record.warning, record.error !== 0 ? record.errorString : '']
+                .filter(Boolean).join('\n')}>
               {name}
             </span>
           ),
@@ -273,8 +266,8 @@ export default function TorrentTable({
           sorter: (a, b) => a.percentDone - b.percentDone,
           ...hc('percentDone'),
           render: (v: number, record: Torrent) => {
-            const pct = Math.round(v * 100);
-            const pctStr = `${pct}%`;
+            // legacy: parseFloat((percentDone * 100).toFixed(2)) + "%"
+            const pctStr = `${(v * 100).toFixed(2)}%`;
             const barCls = progressBarClass(record.status);
             return (
               <div className="torrent-progress" title={pctStr}>
@@ -288,11 +281,11 @@ export default function TorrentTable({
           title: t('table.eta'), key: 'eta', width: getWidth('eta'), align: 'right',
           sorter: (a, b) => (a.remainingTime ?? Infinity) - (b.remainingTime ?? Infinity),
           ...hc('eta'),
+          // blank once complete, like the legacy getTotalTime("")
           render: (_: unknown, r: Torrent) => (
             <span>
-              {r.remainingTime != null && r.remainingTime < 3153600000000
-                ? (r.remainingTime > 0 ? formatRemainingTime(r.remainingTime) : 'Done')
-                : ''}
+              {r.remainingTime != null && r.remainingTime < NO_ETA_MS
+                ? formatRemainingTime(r.remainingTime) : ''}
             </span>
           ),
         },
@@ -300,9 +293,10 @@ export default function TorrentTable({
           title: t('table.ratio'), dataIndex: 'uploadRatio', key: 'uploadRatio', width: getWidth('uploadRatio'), align: 'right',
           sorter: (a, b) => a.uploadRatio - b.uploadRatio,
           ...hc('uploadRatio'),
+          // Raw RPC double rendered as "1.7539011240005493" (truncated by the cell)
           render: (v: number) => (
             <span style={v >= 0 && v < 1 ? { color: '#cc9900' } : undefined}>
-              {v === -1 ? '∞' : v}
+              {formatRatio(v)}
             </span>
           ),
         },
@@ -400,12 +394,14 @@ export default function TorrentTable({
               <span style={{ display: 'inline-flex', gap: 3, flexWrap: 'wrap' }}>
                 {names.map((name) => {
                   const def = labelColorMap[name];
+                  const bg = def?.color ?? '#999';
                   return (
                     <span key={name} title={def?.description || name}
                       style={{
                         display: 'inline-block', padding: '0 5px', borderRadius: 3,
-                        fontSize: 11, lineHeight: '16px', color: '#fff',
-                        background: def?.color ?? '#999',
+                        fontSize: 11, lineHeight: '16px',
+                        // white-on-white for light label colors otherwise
+                        color: labelTextColor(bg), background: bg,
                       }}>{name}</span>
                   );
                 })}
@@ -427,37 +423,57 @@ export default function TorrentTable({
       );
       return withSort.filter((c) => visibleColumns.includes(c.key as string));
     },
-    [getWidth, hc, visibleColumns, allSelected, someSelected, handleSelectAll, handleSelectOne, selectedIds, onContextMenu, labelColorMap, t, sortState],
+    [getWidth, hc, visibleColumns, allSelected, someSelected, handleSelectAll, handleSelectOne, selectedIds, labelColorMap, t, sortState],
   );
 
   const toggleableColumns = ALL_COLUMN_KEYS.filter((k) => k !== '#' && k !== 'checkbox');
 
+  // The body must fit whatever height the flex layout gives the table. A
+  // hard-coded window.innerHeight offset left the last rows clipped behind the
+  // open detail panel (unreachable even scrolled to the end) and wasted space
+  // when it was closed.
+  const fillRef = useRef<HTMLDivElement>(null);
+  const [bodyHeight, setBodyHeight] = useState(400);
+  useLayoutEffect(() => {
+    const el = fillRef.current;
+    if (!el) return;
+    const measure = () => {
+      const head = el.querySelector('thead')?.offsetHeight ?? 0;
+      setBodyHeight(Math.max(60, el.clientHeight - head - 1));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return; // jsdom
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <>
-      <Table<Torrent>
-        columns={columns} dataSource={torrents} rowKey="id"
-        loading={loading} size="small"
-        pagination={false}
-        onChange={(_p, _f, sorter) => {
-          const s = Array.isArray(sorter) ? sorter[0] : sorter;
-          onSortChange?.(s?.column && s?.order
-            ? { key: String(s.column.key ?? s.field), order: s.order }
-            : null);
-        }}
-        components={{
-          header: { cell: ResizableTitle },
-        }}
-        rowSelection={undefined}
-        onRow={(record) => ({
-          onContextMenu: (e) => { e.preventDefault(); onContextMenu(record, e); },
-          onClick: () => { if (onRowSelect) onRowSelect(record); },
-          style: record.id === selectedTorrentId
-            ? { background: 'var(--eui-row-active-bg)' }
-            : undefined,
-        })}
-        style={{ flex: 1 }}
-        scroll={{ y: typeof window !== 'undefined' ? window.innerHeight - 280 : 500 }}
-      />
+      <div ref={fillRef} className="torrent-table-fill">
+        <Table<Torrent>
+          columns={columns} dataSource={torrents} rowKey="id"
+          loading={loading} size="small"
+          pagination={false}
+          onChange={(_p, _f, sorter) => {
+            const s = Array.isArray(sorter) ? sorter[0] : sorter;
+            onSortChange?.(s?.column && s?.order
+              ? { key: String(s.column.key ?? s.field), order: s.order }
+              : null);
+          }}
+          components={{
+            header: { cell: ResizableTitle },
+          }}
+          onRow={(record) => ({
+            onContextMenu: (e) => { e.preventDefault(); onContextMenu(record, e); },
+            onClick: () => { if (onRowSelect) onRowSelect(record); },
+            style: record.id === selectedTorrentId
+              ? { background: 'var(--eui-row-active-bg)' }
+              : undefined,
+          })}
+          scroll={{ y: bodyHeight }}
+        />
+      </div>
 
       {/* Column header context menu */}
       {colMenuState && (

@@ -54,7 +54,7 @@ export default function ChangeDownloadDirDialog({ open, torrentIds, currentDir, 
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontSize: 12, color: '#999', marginBottom: 4 }}>{t('changeDir.newDir')}</div>
         <Input value={dir} onChange={(e) => setDir(e.target.value)}
-          placeholder="Enter new download directory path…"
+          placeholder={t('detail.enterPath')}
           style={{ fontFamily: 'monospace', fontSize: 12 }} />
       </div>
       <Checkbox checked={moveData} onChange={(e) => setMoveData(e.target.checked)}>

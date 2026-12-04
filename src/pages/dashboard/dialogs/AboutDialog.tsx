@@ -24,11 +24,11 @@ export default function AboutDialog({ open, onClose }: Props) {
   const rpcVersion = sessionConfig?.['rpc-version'] ?? '';
 
   const links: { label: string; href: string }[] = [
-    { label: 'Home', href: 'https://github.com/ronggang/transmission-web-control' },
-    { label: 'Wiki', href: 'https://github.com/ronggang/transmission-web-control/wiki' },
-    { label: 'Check Update', href: 'https://github.com/ronggang/transmission-web-control/releases' },
-    { label: 'PT Plugin Plus', href: 'https://github.com/ronggang/PT-Plugin-Plus' },
-    { label: 'Donate', href: 'https://github.com/ronggang/transmission-web-control/wiki/Donate' },
+    { label: t('about.home'), href: 'https://github.com/ronggang/transmission-web-control' },
+    { label: t('about.wiki'), href: 'https://github.com/ronggang/transmission-web-control/wiki' },
+    { label: t('about.checkUpdate'), href: 'https://github.com/ronggang/transmission-web-control/releases' },
+    { label: t('about.ptPlugin'), href: 'https://github.com/ronggang/PT-Plugin-Plus' },
+    { label: t('about.donate'), href: 'https://github.com/ronggang/transmission-web-control/wiki/Donate' },
   ];
 
   const thanks: { label: string; href: string }[] = [

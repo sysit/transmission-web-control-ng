@@ -21,8 +21,8 @@ export default function PeersTab({ peers }: Props) {
       render: (v: number) => <span>{v}</span> },
     { title: 'uTP', dataIndex: 'isUTP', key: 'isUTP', width: 50, align: 'center',
       render: (v: boolean) => v
-        ? <span style={{ color: '#52c41a' }}>Yes</span>
-        : <span style={{ color: '#999' }}>No</span> },
+        ? <span style={{ color: '#52c41a' }}>{t('peers.yes')}</span>
+        : <span style={{ color: '#999' }}>{t('peers.no')}</span> },
     { title: t('peers.client'), dataIndex: 'clientName', key: 'clientName', width: 120, ellipsis: true,
       render: (v: string) => <span>{v}</span> },
     { title: t('peers.flags'), dataIndex: 'flagStr', key: 'flagStr', width: 60, ellipsis: true,

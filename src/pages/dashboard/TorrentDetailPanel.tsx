@@ -44,23 +44,30 @@ export default function TorrentDetailPanel({ torrentId, torrent, open, onClose }
 
   if (!open) return null;
 
+  // key={torrentId}: Files/Trackers hold row-selection state. Without the key
+  // antd Tabs keeps the same component when another row is clicked, so ticks
+  // from torrent A stayed selected on torrent B's files/trackers and
+  // Allow/Deny/Replace/Remove were sent against the wrong torrent.
   const tabItems = [
     { key: 'info', label: t('detail.info'),
-      children: <InfoTab torrent={mergedTorrent}
+      children: <InfoTab key={torrentId} torrent={mergedTorrent}
         onChangeDownloadDir={() => setChangeDirOpen(true)} /> },
     { key: 'trackers', label: t('detail.trackers'),
-      children: <TrackersTab torrentId={torrentId}
+      children: <TrackersTab key={torrentId} torrentId={torrentId}
         trackerStats={mergedTorrent?.trackerStats}
         onAddTracker={() => setAddTrackerOpen(true)} /> },
     { key: 'files', label: t('detail.files'),
-      children: <FilesTab torrentId={torrentId}
+      children: <FilesTab key={torrentId} torrentId={torrentId}
         torrentName={mergedTorrent?.name ?? ''}
         files={mergedTorrent?.files}
         fileStats={mergedTorrent?.fileStats} /> },
     { key: 'peers', label: t('detail.peers'),
-      children: <PeersTab peers={mergedTorrent?.peers} /> },
+      children: <PeersTab key={torrentId} peers={mergedTorrent?.peers} /> },
+    // Waits for the detail fetch like the other tabs: the list snapshot does
+    // not carry seedRatio/seedIdle fields, and a form seeded from it would
+    // write those back as "global / unset" on Save.
     { key: 'config', label: t('detail.config'),
-      children: <ConfigTab torrent={mergedTorrent} /> },
+      children: <ConfigTab key={torrentId} torrent={mergedTorrent} /> },
   ];
 
   const tabContentHeight = 280 - 55;
@@ -93,7 +100,7 @@ export default function TorrentDetailPanel({ torrentId, torrent, open, onClose }
             label: <span style={{ fontSize: 11, padding: '0 4px' }}>{item.label}</span>,
             children: (
               <div style={{ height: tabContentHeight, overflow: 'auto', padding: 2 }}>
-                {item.key !== 'info' && item.key !== 'config'
+                {item.key !== 'info'
                   ? (!hasDetailData ? (
                     <div style={{ display: 'flex', justifyContent: 'center',
                       alignItems: 'center', height: '100%', minHeight: 120 }}>

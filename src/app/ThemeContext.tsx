@@ -13,7 +13,10 @@ const COMPACT_TOKENS: ThemeConfig['token'] = {
   fontSizeLG: 13,
   fontSizeXL: 15,
   lineHeight: 1.25,
-  fontFamily: `'Microsoft YaHei', '微软雅黑', 'PingFang SC', 'Helvetica Neue', Arial, sans-serif`,
+  // The legacy UI's font stack (base.css). Latin text falls through to Arial
+  // wherever 微软雅黑/宋体 are absent (macOS), exactly like the old UI; PingFang
+  // must not sit in front of Arial or every digit changes shape.
+  fontFamily: `'Microsoft YaHei', '微软雅黑', '宋体', Arial, Verdana, Tahoma, Roboto, sans-serif`,
   // Borders — EasyUI uses sharp 2px radius
   borderRadius: 2,
   borderRadiusSM: 2,
@@ -77,8 +80,10 @@ const COMPACT_COMPONENTS: ThemeConfig['components'] = {
   },
   Tree: {
     fontSize: 12,
-    indentSize: 12,
-    titleHeight: 20,
+    indentSize: 16,
+    // Must equal the real node height: antd's virtual list positions rows by
+    // this value, so 20px would leave 2px gaps between 18px legacy rows.
+    titleHeight: 18,
     directoryNodeSelectedBg: '#0E2D5F',
     directoryNodeSelectedColor: '#ffffff',
     nodeSelectedBg: '#0E2D5F',

@@ -29,6 +29,17 @@ html, body, #root {
   background: var(--eui-body-bg);
 }
 
+/* antd's <App> wrapper re-declares the font from its tokens — and under
+   compactAlgorithm the token fontSize drops to the SM size (12 → 10px), with
+   PingFang ahead of Arial. Anything without an explicit font-size inherited
+   10px in a different typeface than the legacy UI. Pin it to the legacy
+   font stack (Arial for Latin on macOS, same as the old UI). */
+#root .ant-app {
+  font-family: 微软雅黑, 宋体, Arial, Verdana, Tahoma, Roboto;
+  font-size: 12px;
+  line-height: 18px;
+}
+
 /* ── Custom scrollbar (thin, desktop-style) ── */
 ::-webkit-scrollbar {
   width: 6px;
@@ -91,6 +102,14 @@ html, body, #root {
   --eui-menu-bg: #fff;
   --eui-menu-border: #ddd;
   --eui-menu-text: #444;
+  /* 布局分割条：面板之间的 5px 间隙（上游 .layout-split-* 的边框色） */
+  --eui-gutter-bg: #E6EEF8;
+  /* 上游 EasyUI 主题雪碧图，与老版加载的是同一份文件 */
+  --eui-tree-icons: url('../assets/easyui/themes/default/tree_icons.png');
+  --eui-panel-tools: url('../assets/easyui/themes/default/panel_tools.png');
+  --eui-pager-icons: url('../assets/easyui/themes/default/pagination_icons.png');
+  /* 次要文字：树节点的数量 / 容量 */
+  --eui-dim-text: #adadad;
   /* 状态文字(语义常量,跨主题不变) */
   --eui-error: #bf4040;
   --eui-warning: #cc9900;
@@ -148,6 +167,10 @@ body[data-theme='gray'] {
   --eui-menu-bg: #f8f8f8;
   --eui-menu-border: #ccc;
   --eui-menu-text: #000;
+  --eui-gutter-bg: #efefef;
+  --eui-tree-icons: url('../assets/easyui/themes/gray/tree_icons.png');
+  --eui-panel-tools: url('../assets/easyui/themes/gray/panel_tools.png');
+  --eui-pager-icons: url('../assets/easyui/themes/gray/pagination_icons.png');
 }
 
 /* Metro (green) — EasyUI metro-green: flat, pale olive-green */
@@ -192,6 +215,10 @@ body[data-theme='metro'] {
   --eui-menu-bg: #fafafa;
   --eui-menu-border: #ddd;
   --eui-menu-text: #404040;
+  --eui-gutter-bg: #fafafa;
+  --eui-tree-icons: url('../assets/easyui/themes/metro/tree_icons.png');
+  --eui-panel-tools: url('../assets/easyui/themes/metro/panel_tools.png');
+  --eui-pager-icons: url('../assets/easyui/themes/metro/pagination_icons.png');
 }
 
 /* Bootstrap — EasyUI bootstrap: #337ab7 on light grays */
@@ -236,6 +263,10 @@ body[data-theme='bootstrap'] {
   --eui-menu-bg: #fff;
   --eui-menu-border: #ddd;
   --eui-menu-text: #333;
+  --eui-gutter-bg: #eee;
+  --eui-tree-icons: url('../assets/easyui/themes/bootstrap/tree_icons.png');
+  --eui-panel-tools: url('../assets/easyui/themes/bootstrap/panel_tools.png');
+  --eui-pager-icons: url('../assets/easyui/themes/bootstrap/pagination_icons.png');
 }
 
 /* Black — EasyUI black: pure dark. Folds the old body[data-theme='dark'] block */
@@ -280,6 +311,11 @@ body[data-theme='black'] {
   --eui-menu-bg: #1f1f1f;
   --eui-menu-border: #434343;
   --eui-menu-text: rgba(255,255,255,0.85);
+  --eui-gutter-bg: #444;
+  --eui-tree-icons: url('../assets/easyui/themes/black/tree_icons.png');
+  --eui-panel-tools: url('../assets/easyui/themes/black/panel_tools.png');
+  --eui-pager-icons: url('../assets/easyui/themes/black/pagination_icons.png');
+  --eui-dim-text: rgba(255,255,255,0.45);
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -323,6 +359,31 @@ body[data-theme='black'] {
 .torrent-progress-check    { background-color: #808040; }
 
 /* ═══════════════════════════════════════════════════════════════
+   Status icons — old base.css .iconlabel.icon-*: a 16px PNG to the left of
+   the text (name column, status bar).
+   ═══════════════════════════════════════════════════════════════ */
+.iconlabel {
+  display: inline-block;
+  height: 16px;
+  padding-left: 19px;
+  line-height: 16px;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+}
+/* inside a table cell the label must stay inline so the cell can ellipsize it */
+.torrent-table-wrapper .iconlabel {
+  display: inline;
+  padding-left: 19px;
+}
+.icon-up            { background-image: url('../assets/easyui/status/up.png'); }
+.icon-down          { background-image: url('../assets/easyui/status/down.png'); }
+.icon-pause-small   { background-image: url('../assets/easyui/status/pause-small.png'); }
+.icon-checking      { background-image: url('../assets/easyui/status/checking.png'); }
+.icon-wait          { background-image: url('../assets/easyui/status/wait.png'); }
+.icon-warning-type1 { background-image: url('../assets/easyui/status/warning.png'); }
+.icon-exclamation   { background-image: url('../assets/easyui/status/error.png'); }
+
+/* ═══════════════════════════════════════════════════════════════
    Status Text Colors — matching old base.css
    ═══════════════════════════════════════════════════════════════ */
 .status-download  { color: #2db7f5; }
@@ -342,42 +403,91 @@ body[data-theme='black'] {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* the layout gutters between panels show this colour, like EasyUI's split bars */
+  background: var(--eui-gutter-bg);
 }
 
+/* Top: a white title panel with the toolbar bar joined right below it
+   (old #m_title_layout 50px + #m_toolbar 32px inside the north region). */
 .dashboard-top {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  border-bottom: 1px solid var(--eui-border);
+  padding: 1px 1px 0;
 }
 
-/* Title bar — matches old EasyUI panel header + #m_title_layout (47px) */
+/* Title bar — old #m_title_layout: a plain panel body, 50px, bordered,
+   with the logo flush against the top-left corner. */
 .dashboard-titlebar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  height: 47px;
-  padding: 0 12px;
-  background: linear-gradient(to bottom, var(--eui-header-start) 0%, var(--eui-header-end) 100%);
+  height: 50px;
+  padding-right: 13px;
+  background: var(--eui-panel-bg);
+  border: 1px solid var(--eui-border);
   flex-shrink: 0;
+}
+.dashboard-titlebar > img {
+  display: block;
+  height: 50px;   /* the logo covers the top/left border, as in the old panel */
+  margin: -1px 0 0 -1px;
+}
+/* old: <div style="float:right;padding:13px;">Theme: [combobox] | About</div> */
+.titlebar-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 13px;
+}
+.titlebar-right .ant-select-selector {
+  border: 1px solid var(--eui-border) !important;
+  border-radius: 5px !important;
+  height: 25px !important;
+}
+.titlebar-right .ant-select-selection-item {
+  line-height: 23px !important;
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   Toolbar — matches old EasyUI .l-btn-plain + #m_toolbar (28px)
-   Background: linear-gradient like EasyUI toolbar/footer #F4F4F4 area
+   Toolbar — old #m_toolbar is an EasyUI .panel-header: the panel header
+   gradient inside a 1px panel border, 28px of content + 1px padding.
    ═══════════════════════════════════════════════════════════════ */
 .dashboard-toolbar {
   display: flex;
   align-items: center;
-  height: 28px;
-  padding: 1px 4px;
+  height: 32px;
+  padding: 1px;
   gap: 4px;
-  background: var(--eui-toolbar-bg) linear-gradient(to bottom, var(--eui-toolbar-start) 0%, var(--eui-toolbar-bg) 100%);
-  border-top: 1px solid var(--eui-toolbar-border-top);
-  border-bottom: 1px solid var(--eui-toolbar-border);
+  background: linear-gradient(to bottom, var(--eui-header-start) 0%, var(--eui-header-end) 100%);
+  border: 1px solid var(--eui-border);
   flex-shrink: 0;
   flex-wrap: nowrap;
   overflow: hidden;
+}
+
+/* Toolbar text boxes — EasyUI .textbox: white, 1px panel border, 5px radius */
+.dashboard-toolbar .ant-select-selector,
+.dashboard-toolbar .ant-input-affix-wrapper {
+  border: 1px solid var(--eui-border) !important;
+  border-radius: 5px !important;
+  background: var(--eui-panel-bg);
+  height: 25px !important;
+  padding-inline: 4px !important;
+}
+.dashboard-toolbar .ant-select-single { height: 25px; }
+.dashboard-toolbar .ant-select-selector .ant-select-selection-item {
+  line-height: 23px !important;
+}
+.dashboard-toolbar .ant-input-affix-wrapper .ant-input { font-size: 12px; }
+/* EasyUI used the browser's native 13px checkbox */
+.dashboard-toolbar .ant-checkbox-inner {
+  width: 13px;
+  height: 13px;
+  border-radius: 1px;
+  border-color: #555;
+  background: var(--eui-panel-bg);
 }
 
 /* Toolbar buttons — EasyUI .l-btn-plain measured 26x26 on old site:
@@ -389,7 +499,7 @@ body[data-theme='black'] {
    `:where(...).ant-btn.ant-btn-icon-only { width: var(--ant-control-height-sm) }`
    (this app sets controlHeightSM=18). We must set `width: auto` (higher specificity)
    so content + padding (16+10=26px) drives the width instead of the 18px square. */
-.dashboard-toolbar .ant-btn {
+.dashboard-top .ant-btn {
   font-size: 12px;
   line-height: 24px;
   height: 26px;
@@ -400,14 +510,14 @@ body[data-theme='black'] {
   color: var(--eui-btn-text);
   background: transparent;
 }
-.dashboard-toolbar .ant-btn:hover {
+.dashboard-top .ant-btn:hover {
   background: var(--eui-btn-hover-bg) !important; /* old .l-btn-plain:hover #e6e6e6 + #ddd frame */
   color: var(--eui-btn-hover-text) !important;
   border: 1px solid var(--eui-btn-hover-border) !important;
   border-radius: 5px;
   padding: 0 4px !important; /* 1px padding swapped for 1px border — box stays 26px */
 }
-.dashboard-toolbar .ant-btn:disabled {
+.dashboard-top .ant-btn:disabled {
   color: #aaa;
   background: transparent;
 }
@@ -438,17 +548,18 @@ body[data-theme='black'] {
   min-height: 0;
 }
 
-/* Left sidebar — EasyUI layout panel west, border #95B8E7.
-   Flex column: tree scrolls in .sidebar-tree-wrap, selected panel pinned at bottom. */
+/* Left sidebar — old #m_left_layout: a bordered panel whose 288px include the
+   5px split bar on its right. Flex column: tree scrolls in .sidebar-tree-wrap,
+   selected panel pinned at bottom. */
 .dashboard-sidebar {
-  width: 240px;
-  min-width: 200px;
+  width: 283px;
   flex-shrink: 0;
-  border-right: 1px solid var(--eui-border);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   background: var(--eui-sidebar-bg);
+  border: 1px solid var(--eui-border);
+  border-top: 0; /* the toolbar's bottom border closes the panel from above */
 }
 
 /* Collapsed — hides the whole sidebar; the collapse bar remains on the content's left edge */
@@ -456,26 +567,52 @@ body[data-theme='black'] {
   display: none;
 }
 
-/* Tree scroll region (sidebar is now a flex column) */
-.sidebar-header {
+/* Panel header — EasyUI .panel-header: the header gradient inside a 1px
+   panel border (no top border), 5px padding, a bold 16px title. Shared by the
+   sidebar's "导航" header and the list's "种子列表" header. */
+.panel-header-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 22px;
-  padding: 0 8px;
+  height: 27px;
+  padding: 5px;
+  flex: none;
+  background: linear-gradient(to bottom, var(--eui-header-start) 0%, var(--eui-header-end) 100%);
+  border-bottom: 1px solid var(--eui-border);
+}
+.panel-title {
   font-size: 12px;
   font-weight: bold;
-  color: var(--eui-item-text);
-  background: var(--eui-toolbar-bg);
-  border-bottom: 1px solid var(--eui-border);
+  line-height: 16px;
+  color: var(--eui-header-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* EasyUI .panel-tool a: a 16px sprite icon at 60% opacity (collapse / expand) */
+.panel-tool {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
   flex: none;
-}
-.sidebar-header-collapse {
+  margin-left: 2px;
+  background: var(--eui-panel-tools) no-repeat -32px 0;
+  opacity: 0.6;
   cursor: pointer;
-  padding: 0 4px;
-  color: var(--eui-item-text);
 }
-.sidebar-header-collapse:hover { color: var(--eui-accent); }
+.panel-tool:hover {
+  opacity: 1;
+  background-color: var(--eui-hover-bg);
+  border-radius: 3px;
+}
+.panel-tool-expand { background-position: -32px -16px; }
+
+.sidebar-header-collapse {
+  border: none;
+  padding: 0;
+  background-color: transparent;
+  line-height: 1;
+}
 .sidebar-tree-wrap {
   flex: 1;
   min-height: 0;
@@ -483,28 +620,32 @@ body[data-theme='black'] {
   overflow-x: hidden;
 }
 
-/* Collapse bar — mimics EasyUI west splitter (thin clickable strip) */
+/* Split bar between sidebar and list — this IS the 5px gutter
+   (old EasyUI .layout-split-west: transparent over the layout background). */
 .sidebar-collapse-bar {
-  width: 10px;
+  width: 5px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  background: var(--eui-header-end);
+  background: var(--eui-gutter-bg);
   color: var(--eui-accent);
   user-select: none;
 }
+/* Collapsed there is no panel header left to reopen from, so widen it into a visible handle */
+.sidebar-collapse-bar--collapsed {
+  width: 12px;
+  background: linear-gradient(to bottom, var(--eui-header-start) 0%, var(--eui-header-end) 100%);
+  border: 1px solid var(--eui-border);
+  border-top: 0;
+}
 .sidebar-collapse-bar:hover {
-  background: var(--eui-collapse-hover-bg);
+  background-color: var(--eui-collapse-hover-bg);
 }
 .sidebar-collapse-glyph {
   font-size: 10px;
   line-height: 1;
-}
-/* When the sidebar is hidden, the bar becomes the left edge and needs its own border */
-.dashboard-sidebar--collapsed + .sidebar-collapse-bar {
-  border-right: 1px solid var(--eui-border);
 }
 
 /* Selected-torrents panel — old south #m_status expanded by showCheckedInStatus() */
@@ -582,35 +723,58 @@ body[data-theme='black'] {
   bottom: 5px;
 }
 
-/* Main content area */
+/* Main content area — old #m_list_layout: a bordered panel (header + grid + pager) */
 .dashboard-content {
   flex: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   min-width: 0;
+  background: var(--eui-panel-bg);
+  border: 1px solid var(--eui-border);
+  border-top: 0;
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   Status Bar — matches old #m_statusbar (24px), EasyUI panel-footer
-   Background: #F4F4F4, border-top like EasyUI footer
+   Status Bar — old #m_statusbar: a bordered panel body (18px + 2px padding)
+   below a 5px split-bar gutter.
    ═══════════════════════════════════════════════════════════════ */
 .dashboard-statusbar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   height: 24px;
-  padding: 0 10px;
+  padding: 0 4px;
   font-size: 12px;
-  line-height: 24px;
-  background: var(--eui-toolbar-bg);
-  border-top: 1px solid var(--eui-toolbar-border);
+  line-height: 18px;
+  background: var(--eui-panel-bg);
+  border: 1px solid var(--eui-border);
+  margin-top: 5px; /* the split bar between the list panel and the status panel */
   flex-shrink: 0;
   overflow: hidden;
   white-space: nowrap;
 }
-.dashboard-statusbar .stat-sep { color: #ddd; }
-.dashboard-statusbar .stat-right { margin-left: auto; color: #999; font-size: 10px; }
+/* Old <span class="button-split">|</span>: a grey pipe with breathing room */
+.button-split {
+  color: var(--eui-sep);
+  flex: none;
+}
+.dashboard-statusbar .iconlabel { padding-left: 19px; }
+.dashboard-statusbar .stat-right {
+  margin-left: auto;
+  color: var(--eui-body-text);
+  font-size: 12px;
+}
+.dashboard-statusbar .stat-right .iconlabel { padding-right: 4px; }
+/* Old #status_alt_speed: turtle icon shown while the alternative speed limit is on */
+.status-alt-speed {
+  display: none;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  background: url('../assets/easyui/status/alt-speed-true.png') no-repeat;
+}
+.status-alt-speed--on { display: inline-block; }
 
 /* ═══════════════════════════════════════════════════════════════
    TorrentTable — EasyUI datagrid style
@@ -621,6 +785,14 @@ body[data-theme='black'] {
 /* Container */
 .torrent-table-wrapper {
   background: var(--eui-panel-bg);
+  /* column flex so the table body can fill exactly the height left over by
+     the pagination bar and the (collapsible) detail panel */
+  display: flex;
+  flex-direction: column;
+}
+.torrent-table-fill {
+  flex: 1;
+  min-height: 0;
 }
 
 /* Header row — EasyUI datagrid-header: #F9F9F9→#efefef gradient, 25px height */
@@ -717,35 +889,86 @@ body[data-theme='black'] {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   Pagination Bar — EasyUI datagrid-pager style
-   Background: #F4F4F4, border-top 1px solid #ccc
+   Pagination Bar — EasyUI .datagrid-pager > .pagination
+   #F4F4F4 bar in a 1px #ddd frame: page-size select │ « ‹ │ Page [n] of m │
+   › » ⟳ ……… "Displaying {from} to {to} of {total} items"
    ═══════════════════════════════════════════════════════════════ */
 .dashboard-pagination {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  height: 28px;
-  padding: 0 8px;
-  background: var(--eui-toolbar-bg);
-  border-top: 1px solid var(--eui-cell-border);
-  flex-shrink: 0;
-}
-.dashboard-pagination .ant-pagination {
-  font-size: 12px;
-  line-height: 26px;
-}
-.dashboard-pagination .ant-pagination-item,
-.dashboard-pagination .ant-pagination-prev,
-.dashboard-pagination .ant-pagination-next {
-  min-width: 24px;
-  height: 22px;
-  line-height: 22px;
-}
-.dashboard-pagination .ant-pagination-item a {
-  font-size: 12px;
+  height: 31px;
   padding: 0 4px;
+  background: var(--eui-toolbar-bg);
+  border: 1px solid var(--eui-th-border);
+  flex-shrink: 0;
+  font-size: 12px;
 }
-.dashboard-pagination .ant-select { font-size: 12px; }
+/* EasyUI .pagination-btn-separator: a 1px grey + 1px white double line */
+.pager-sep {
+  flex: none;
+  width: 0;
+  height: 24px;
+  border-left: 1px solid var(--eui-cell-border);
+  border-right: 1px solid var(--eui-menu-bg);
+  margin: 3px 1px 0;
+}
+/* EasyUI plain linkbutton carrying a 16px pagination sprite icon */
+.pager-btn {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background-color: transparent;
+  background-image: var(--eui-pager-icons);
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+.pager-btn:hover {
+  background-color: var(--eui-btn-hover-bg);
+  border-color: var(--eui-btn-hover-border);
+}
+.pager-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.pager-btn:disabled:hover {
+  background-color: transparent;
+  border-color: transparent;
+}
+.pager-first { background-position: 5px 5px; }
+.pager-prev  { background-position: -11px 5px; }
+.pager-next  { background-position: -27px 5px; }
+.pager-last  { background-position: -43px 5px; }
+.pager-load  { background-position: -59px 5px; }
+.dashboard-pagination .pager-page-size .ant-select-selector {
+  border: 1px solid var(--eui-border) !important;
+  border-radius: 5px !important;
+  height: 20px !important;
+  padding-inline: 4px !important;
+}
+.dashboard-pagination .pager-page-size .ant-select-selection-item { line-height: 18px !important; }
+.pager-page-text { padding: 0 6px; }
+/* EasyUI .pagination-num: a small boxed page input */
+.pager-num {
+  width: 28px;
+  height: 20px;
+  margin: 0 2px;
+  padding: 0 2px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--eui-body-text);
+  background: var(--eui-panel-bg);
+  border: 1px solid var(--eui-border);
+  border-radius: 3px;
+}
+.pager-num:focus { outline: 1px dotted var(--eui-accent); }
+/* EasyUI .pagination-info: right-aligned record count */
+.pager-info {
+  margin-left: auto;
+  padding: 0 6px;
+}
 
 /* ═══════════════════════════════════════════════════════════════
    Detail Toggle Bar — EasyUI panel-title style
@@ -784,8 +1007,21 @@ body[data-theme='black'] {
    ═══════════════════════════════════════════════════════════════ */
 
 /* Compact tree nodes — EasyUI tree-title: 18px height, 12px font */
+.sidebar-tree {
+  padding: 0 !important;
+}
+/* Compact tree nodes — EasyUI tree-title: 18px height, 12px font, 0 2px padding.
+   !important: antd re-declares the same properties on equally specific,
+   later-injected rules (20px icons, 4px node padding, block wrapper). */
 .sidebar-tree .ant-tree-treenode {
-  padding: 0;
+  padding: 0 !important;
+  height: 18px !important;
+  line-height: 18px !important;
+  align-items: flex-start;
+}
+.sidebar-tree .ant-tree-indent {
+  height: 18px !important;
+  line-height: 18px !important;
 }
 .sidebar-tree .ant-tree-node-content-wrapper {
   padding: 0 2px !important;
@@ -794,20 +1030,9 @@ body[data-theme='black'] {
   height: 18px !important;
   font-size: 12px;
   border-radius: 0;
-}
-
-/* Switcher — EasyUI: 16px wide icons on 18px line-height */
-.sidebar-tree .ant-tree-switcher {
-  width: 14px;
-  line-height: 18px;
-  height: 18px;
-  flex-shrink: 0;
-}
-
-/* Indent units — each level indent */
-.sidebar-tree .ant-tree-indent-unit {
-  width: 14px;
-  height: 18px;
+  /* icon and title on one 18px line */
+  display: flex !important;
+  align-items: center !important;
 }
 
 /* Node hover — EasyUI: #eaf2ff */
@@ -826,44 +1051,54 @@ body[data-theme='black'] {
   color: var(--eui-selected-text);
 }
 
-/* ════ Tree connecting lines — EasyUI dotted style ════ */
-/* EasyUI uses sprite images; we recreate via CSS dotted borders */
-/* Vertical indent lines */
-.sidebar-tree.ant-tree-show-line .ant-tree-indent-unit::before {
-  border-right: 1px dotted #999 !important;
-  bottom: 0;
+/* ════ Connecting lines — the upstream EasyUI theme sprite ════ */
+/* The legacy tree is drawn entirely by themes/<theme>/images/tree_icons.png:
+   every indent / switcher cell is 16×18 and shows one cell of the sprite. */
+.sidebar-tree .ant-tree-indent-unit,
+.sidebar-tree .ant-tree-switcher {
+  width: 16px !important;
+  height: 18px !important;
+  flex: none !important;
+  line-height: 18px !important;
+  background-image: var(--eui-tree-icons);
+  background-repeat: no-repeat;
 }
-/* Leaf node line: vertical + horizontal segments */
-.sidebar-tree.ant-tree-show-line .ant-tree-switcher-leaf-line::before {
-  border-right: 1px dotted #999 !important;
+/* An ancestor that still has later siblings keeps the dotted vertical line
+   (.tree-line); a last ancestor leaves the cell blank. */
+.sidebar-tree .ant-tree-indent-unit-start { background-position: -176px 0; }
+/* Leaf: the elbow that joins the vertical line (.tree-join / .tree-joinbottom) */
+.sidebar-tree .ant-tree-treenode-leaf .ant-tree-switcher { background-position: -192px 0; }
+.sidebar-tree .ant-tree-treenode-leaf-last .ant-tree-switcher { background-position: -160px 0; }
+/* Parent: the boxed − / + with the dotted line continuing above and below
+   (.tree-lines .tree-expanded / .tree-collapsed, and the node-last variants) */
+.sidebar-tree .ant-tree-treenode-switcher-open .ant-tree-switcher { background-position: -144px 0; }
+.sidebar-tree .ant-tree-treenode-switcher-close .ant-tree-switcher { background-position: -128px 0; }
+.sidebar-tree .ant-tree-treenode-switcher-open.ant-tree-treenode-leaf-last .ant-tree-switcher { background-position: -80px 0; }
+.sidebar-tree .ant-tree-treenode-switcher-close.ant-tree-treenode-leaf-last .ant-tree-switcher { background-position: -64px 0; }
+.sidebar-tree .ant-tree-iconEle {
+  width: 16px !important;
+  height: 18px !important;
+  line-height: 18px !important;
+  flex: none !important;
 }
-.sidebar-tree.ant-tree-show-line .ant-tree-switcher-leaf-line::after {
-  border-bottom: 1px dotted #999 !important;
+/* Legacy tree titles: "All <dim>(1256)</dim><dim right-aligned>[8.24 TB]</dim>" */
+.sidebar-tree .ant-tree-title {
+  flex: 1;
+  min-width: 0;
 }
-/* Parent node expand/collapse icon lines */
-.sidebar-tree.ant-tree-show-line .ant-tree-switcher-line-icon {
-  position: relative;
+.eui-tree-title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
 }
-.sidebar-tree.ant-tree-show-line .ant-tree-switcher-line-icon::after {
-  border-bottom: 1px dotted #999 !important;
+.eui-tree-title .nav-torrents-number,
+.eui-tree-title .nav-total-size {
+  flex: none;
+  opacity: 0.65; /* dimmed in the node's own text colour, readable on any selection colour */
 }
-/* Last child — shorter vertical line */
-.sidebar-tree .ant-tree-treenode-leaf-last .ant-tree-switcher-leaf-line::before {
-  height: 9px !important;
-  border-right: 1px dotted #999 !important;
-}
-
-/* Global ant-tree defaults (so non-sidebar trees also stay compact) */
-.ant-tree .ant-tree-node-content-wrapper {
-  font-size: 12px;
-  padding: 0 4px;
-  line-height: 20px;
-  min-height: 20px;
-}
-.ant-tree .ant-tree-switcher {
-  width: 14px;
-  line-height: 20px;
-}
+.eui-tree-title .nav-total-size { margin-left: auto; }
 
 /* ═══════════════════════════════════════════════════════════════
    Detail Panel — EasyUI panel + tabs style

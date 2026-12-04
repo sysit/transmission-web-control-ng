@@ -6,6 +6,15 @@ import { useAddTorrentFile } from '@/hooks/useTorrents';
 import { readTorrentFile } from '@/core/rpc/transmission-client';
 
 /**
+ * True for drag events whose target sits inside an antd Upload dragger (the
+ * Add Torrent dialog has one). Those events bubble to <body>; this full-page
+ * handler used to add the file on the spot — session default dir, started —
+ * bypassing the directory / auto-start chosen in the dialog.
+ */
+const insideUploadArea = (e: Event) =>
+  e.target instanceof Element && !!e.target.closest('.ant-upload-drag');
+
+/**
  * Full-page drag-and-drop overlay for adding .torrent files.
  * Shows when user drags files over the page, matching the old #dropArea behavior.
  */
@@ -18,6 +27,8 @@ export default function DropZone() {
 
   // Track dragEnter/dragLeave count to handle nested element hover
   const handleDragEnter = useCallback((e: DragEvent) => {
+    // Hide the overlay over the dialog's own drop zone — it handles the drop.
+    if (insideUploadArea(e)) { counter.current = 0; setHovering(false); return; }
     e.preventDefault();
     e.stopPropagation();
     counter.current++;
@@ -27,6 +38,7 @@ export default function DropZone() {
   }, []);
 
   const handleDragLeave = useCallback((e: DragEvent) => {
+    if (insideUploadArea(e)) return;
     e.preventDefault();
     e.stopPropagation();
     counter.current--;
@@ -37,6 +49,7 @@ export default function DropZone() {
   }, []);
 
   const handleDragOver = useCallback((e: DragEvent) => {
+    if (insideUploadArea(e)) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.dataTransfer) {
@@ -45,6 +58,7 @@ export default function DropZone() {
   }, []);
 
   const handleDrop = useCallback((e: DragEvent) => {
+    if (insideUploadArea(e)) { counter.current = 0; setHovering(false); return; }
     e.preventDefault();
     e.stopPropagation();
     counter.current = 0;
@@ -53,7 +67,7 @@ export default function DropZone() {
     const files = e.dataTransfer?.files;
     if (!files || files.length === 0) return;
 
-    const torrentFiles = Array.from(files).filter((f) => f.name.endsWith('.torrent'));
+    const torrentFiles = Array.from(files).filter((f) => f.name.toLowerCase().endsWith('.torrent'));
     if (torrentFiles.length === 0) {
       message.warning(t('dropzone.none'));
       return;
@@ -69,7 +83,7 @@ export default function DropZone() {
           await addTorrent.mutateAsync({ metainfo, paused: false });
         } catch {
           failed++;
-          message.error(`Failed to add: ${file.name}`);
+          message.error(t('dropzone.addFailed', { name: file.name }));
         }
       }),
     ).finally(() => {

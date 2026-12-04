@@ -17,6 +17,43 @@ function nextTag(): number {
   return ++lastTag;
 }
 
+/** Methods that change nothing the UI caches. Everything else is a mutation. */
+const READ_METHODS = new Set(['session-get', 'torrent-get', 'session-stats', 'free-space', 'port-test']);
+
+let mutationListener: (() => void) | null = null;
+
+/**
+ * Called after every successful mutating RPC. Wired once by App to invalidate
+ * the query cache — mutations issued through hooks AND raw `exec()` calls
+ * (context menu, tabs, dialogs) all pass through here, so a stop/rename shows
+ * up without waiting for the next poll (which never comes with auto-reload off).
+ */
+export function onRpcMutation(fn: () => void): void {
+  mutationListener = fn;
+}
+
+const RPC_TIMEOUT_MS = 30_000;
+// These block on slow work inside the daemon — fetching a .torrent URL or a
+// blocklist, probing the port forward — so a false "timed out" there would
+// report a failure for an operation that still completes.
+const RPC_SLOW_TIMEOUT_MS = 180_000;
+const SLOW_METHODS = new Set(['torrent-add', 'blocklist-update', 'port-test']);
+
+/** fetch() with a deadline: a black-holed connection (sleep/wake, VPN drop)
+ *  would otherwise stay pending forever and silently freeze all polling. */
+async function postWithTimeout(url: URL, body: string, headers: Record<string, string>, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { method: 'POST', headers, body, signal: controller.signal });
+  } catch (e) {
+    if (controller.signal.aborted) throw new Error(`RPC request timed out after ${timeoutMs / 1000}s`);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Execute a Transmission RPC call.
  * Handles 409 Session-Id renewal transparently.
@@ -28,20 +65,19 @@ export async function exec<TArgs = Record<string, unknown>, TResult = Record<str
   },
 ): Promise<RpcResponse<TResult>> {
   const session = getSession();
-  const body = {
+  const body = JSON.stringify({
     method: config.method,
     arguments: config.arguments || {},
     tag: nextTag(),
-  };
-
-  let response = await fetch(session.getRpcPath(), {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...session.getHeaders(),
-    },
-    body: JSON.stringify(body),
   });
+  const timeoutMs = SLOW_METHODS.has(config.method) ? RPC_SLOW_TIMEOUT_MS : RPC_TIMEOUT_MS;
+  const post = () => postWithTimeout(
+    session.getRpcPath(), body,
+    { 'Content-Type': 'application/json', ...session.getHeaders() },
+    timeoutMs,
+  );
+
+  let response = await post();
 
   // Handle 409 — renew Session-Id and retry once.
   // Retry only when the challenge actually carried a new id, otherwise the
@@ -52,14 +88,7 @@ export async function exec<TArgs = Record<string, unknown>, TResult = Record<str
       throw new Error('RPC session rejected: missing X-Transmission-Session-Id on 409');
     }
     session.setSessionId(sid);
-    response = await fetch(session.getRpcPath(), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...session.getHeaders(),
-      },
-      body: JSON.stringify(body),
-    });
+    response = await post();
   }
 
   if (!response.ok) {
@@ -73,6 +102,7 @@ export async function exec<TArgs = Record<string, unknown>, TResult = Record<str
   if (json.result && json.result !== 'success') {
     throw new Error(json.result);
   }
+  if (!READ_METHODS.has(config.method)) mutationListener?.();
   return json;
 }
 
@@ -88,11 +118,6 @@ export async function getSessionStats(): Promise<SessionStats> {
 export async function getSessionConfig(): Promise<SessionGetResponse> {
   const resp = await exec<Record<string, never>, SessionGetResponse>({ method: 'session-get' });
   return resp.arguments;
-}
-
-/** Close the session */
-export async function closeSession(): Promise<void> {
-  await exec({ method: 'session-close' });
 }
 
 /** Get torrents by IDs or 'recently-active' */
@@ -162,29 +187,6 @@ export async function removeTorrent(
   });
 }
 
-/** Set torrent properties */
-export async function setTorrent(
-  ids: number[],
-  args: Record<string, unknown>,
-): Promise<void> {
-  await exec<{ ids: number[] } & Record<string, unknown>>({
-    method: 'torrent-set',
-    arguments: { ids, ...args },
-  });
-}
-
-/** Move a torrent's data to a new download location */
-export async function setTorrentLocation(
-  ids: number[],
-  location: string,
-  move: boolean = false,
-): Promise<void> {
-  await exec<{ ids: number[]; location: string; move: boolean }>({
-    method: 'torrent-set-location',
-    arguments: { ids, location, move },
-  });
-}
-
 /** Start torrents */
 export async function startTorrent(ids: number[]): Promise<void> {
   await exec<{ ids: number[] }>({ method: 'torrent-start', arguments: { ids } });
@@ -214,12 +216,6 @@ export async function getFreeSpace(path: string): Promise<FreeSpaceResult> {
     arguments: { path },
   });
   return resp.arguments;
-}
-
-/** Update the blocklist */
-export async function updateBlocklist(): Promise<string> {
-  const resp = await exec({ method: 'blocklist-update' });
-  return resp.result;
 }
 
 /** Read .torrent file as base64 metainfo */

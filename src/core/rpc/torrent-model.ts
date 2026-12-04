@@ -10,13 +10,17 @@ import type {
 } from './rpc-types';
 
 // ---- Constants ----
+// Fields fetched on every list poll. Includes the per-torrent limits: the
+// Speed Limit dialog prefills from this snapshot, so a missing field here
+// means an "unlimited" prefill that, once applied, wipes the real limits.
 export const TORRENT_FIELDS_BASE = [
   'id', 'name', 'status', 'hashString', 'totalSize', 'percentDone',
   'addedDate', 'trackerStats', 'leftUntilDone', 'rateDownload',
   'rateUpload', 'recheckProgress', 'peersGettingFromUs',
   'peersSendingToUs', 'uploadRatio', 'uploadedEver', 'downloadedEver',
   'downloadDir', 'error', 'errorString', 'doneDate', 'queuePosition',
-  'activityDate', 'completeSize', 'magnetLink', 'labels',
+  'activityDate', 'magnetLink', 'labels',
+  'downloadLimited', 'downloadLimit', 'uploadLimited', 'uploadLimit', 'peer-limit',
 ];
 
 export const TORRENT_FIELDS_CONFIG = [
@@ -200,6 +204,9 @@ export function categorizeTorrents(
       item.uploadRatio = -1;
     }
 
+    // completeSize is not a real RPC field — derive it like the old UI did
+    item.completeSize = item.totalSize - item.leftUntilDone;
+
     // Remaining time
     if (item.leftUntilDone === 0) {
       item.remainingTime = 0;
@@ -258,28 +265,4 @@ export function categorizeTorrents(
     collection: { all, downloading, paused, actively, error, warning, btItems, count, totalSize, folders, status },
     newIds, trackers, downloadDirs: [...new Set(downloadDirs)].sort(),
   };
-}
-
-/** Search torrents by name keyword */
-export function searchTorrents(
-  keyword: string,
-  source: Record<number, Torrent> | Torrent[],
-): Torrent[] {
-  if (!keyword) return [];
-  const lowerKey = keyword.toLowerCase();
-  const items = Array.isArray(source) ? source : Object.values(source);
-  return items.filter((t) => t.name.toLowerCase().includes(lowerKey));
-}
-
-/** Get error/warning torrent IDs */
-export function getErrorIds(items: Torrent[], needUpdateOnly?: boolean): number[] {
-  const result: number[] = [];
-  const now = needUpdateOnly ? Date.now() / 1000 : 0;
-  for (const item of items) {
-    if (item.error === 0 && !item.warning) continue;
-    if (item.status === TorrentStatus.STOPPED) continue;
-    if (needUpdateOnly && now < (item.nextAnnounceTime ?? 0)) continue;
-    result.push(item.id);
-  }
-  return result;
 }

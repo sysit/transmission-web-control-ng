@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next';
 import type { Torrent } from '@/core/rpc/rpc-types';
 import { TorrentStatus } from '@/core/rpc/rpc-types';
 import LegacyIcon from '@/components/LegacyIcon';
-import { useRemoveTorrent } from '@/hooks/useTorrents';
 import { exec as rpcExec } from '@/core/rpc/transmission-client';
+import { copyText } from '@/lib/clipboard';
 
 interface Props {
   torrent: Torrent;
@@ -21,28 +21,12 @@ interface Props {
   onSpeedLimit: (ids: number[]) => void;
 }
 
-/** Clipboard helper — `message`/`t` come from the component scope. */
-async function copyToClipboard(
-  text: string,
-  label: string,
-  message: ReturnType<typeof App.useApp>['message'],
-  t: (key: string, opts?: Record<string, unknown>) => string,
-) {
-  try {
-    await navigator.clipboard.writeText(text);
-    message.success(`${label} ${t("context.copied")}`);
-  } catch {
-    message.error(t("context.copyFailed", { label }));
-  }
-}
-
 export default function TorrentContextMenu({
   torrent, selectedIds, visible, x, y, onClose,
   onRename, onRemove, onChangeDir, onSetLabels, onSpeedLimit,
 }: Props) {
   const { t } = useTranslation();
   const { message } = App.useApp();
-  const removeTorrent = useRemoveTorrent();
   const ids = selectedIds.includes(torrent.id) ? selectedIds : [torrent.id];
   const isRunning = torrent.status === TorrentStatus.DOWNLOAD || torrent.status === TorrentStatus.SEED;
   const isStopped = torrent.status === TorrentStatus.STOPPED;
@@ -51,6 +35,11 @@ export default function TorrentContextMenu({
     rpcExec({ method, arguments: args }).catch((e) => {
       message.error(e instanceof Error ? e.message : String(e));
     });
+
+  const copy = (text: string, label: string) =>
+    copyText(text)
+      .then(() => message.success(`${label} ${t('context.copied')}`))
+      .catch(() => message.error(t('context.copyFailed', { label })));
 
   const items: MenuProps['items'] = [
     {
@@ -66,19 +55,17 @@ export default function TorrentContextMenu({
     { type: 'divider' },
     {
       key: 'rename', label: t('context.rename'), icon: <LegacyIcon name="rename" size={14} />,
-      onClick: () => onRename(ids, torrent.name),
+      // Always the right-clicked torrent. With a multi-selection the dialog
+      // showed this torrent's name but renamed ids[0] — a different one.
+      onClick: () => onRename([torrent.id], torrent.name),
     },
     {
       key: 'remove', label: t('context.remove'), danger: true, icon: <LegacyIcon name="remove" size={14} />,
-      onClick: () => (onRemove
-        ? onRemove(ids, false)
-        : removeTorrent.mutate({ ids, deleteData: false })),
+      onClick: () => onRemove(ids, false),
     },
     {
       key: 'removeData', label: t('context.removeData'), danger: true, icon: <LegacyIcon name="remove" size={14} />,
-      onClick: () => (onRemove
-        ? onRemove(ids, true)
-        : removeTorrent.mutate({ ids, deleteData: true })),
+      onClick: () => onRemove(ids, true),
     },
     {
       key: 'recheck', label: t('context.recheck'), icon: <LegacyIcon name="verify" size={14} />,
@@ -95,7 +82,7 @@ export default function TorrentContextMenu({
     },
     {
       key: 'copyPath', label: t('context.copyPath'), icon: <LegacyIcon name="copy-path" size={14} />,
-      onClick: () => copyToClipboard(torrent.downloadDir ?? '', t('context.copyPath'), message, t),
+      onClick: () => copy(torrent.downloadDir ?? '', t('context.copyPath')),
     },
     { type: 'divider' },
     {
@@ -122,7 +109,7 @@ export default function TorrentContextMenu({
     { type: 'divider' },
     {
       key: 'magnetLink', label: t('context.magnetLink'), icon: <LegacyIcon name="copy-path" size={14} />,
-      onClick: () => copyToClipboard(torrent.magnetLink ?? '', t('context.magnetLink'), message, t),
+      onClick: () => copy(torrent.magnetLink ?? '', t('context.magnetLink')),
     },
     {
       key: 'setLabels', label: t('context.setLabels'), icon: <LegacyIcon name="tree-labels" size={14} />,

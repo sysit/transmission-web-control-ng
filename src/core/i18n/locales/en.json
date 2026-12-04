@@ -5,7 +5,8 @@
     "settings": "Settings"
   },
   "title": {
-    "status": "Status"
+    "status": "Status",
+    "list": "Torrents"
   },
   "sidebar": {
     "all": "All",
@@ -32,7 +33,9 @@
     "copyPaths": "Copy Paths",
     "labels": "Labels",
     "navigation": "Navigation",
-    "wait": "Waiting"
+    "wait": "Waiting",
+    "expand": "Expand",
+    "collapse": "Collapse"
   },
   "table": {
     "name": "Name",
@@ -145,7 +148,6 @@
     "foldersHint": "One candidate data-folder path per line. Used by Auto Match Data Folder: each folder is tried and the torrent re-verified to locate its data.",
     "showServers": "Show Servers in Sidebar",
     "showFreeSpace": "Show Free Space",
-    "allowEditPath": "Allow Edit Path",
     "language": "Language",
     "autoRefreshInterval": "Auto Refresh Interval (s)",
     "deleteDataDefault": "Delete Local Data by Default",
@@ -168,7 +170,16 @@
     "labelDescription": "Description",
     "labelColor": "Color",
     "addLabel": "Add Label",
-    "delete": "Delete"
+    "delete": "Delete",
+    "weekday": {
+      "sun": "Sun",
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat"
+    }
   },
   "detail": {
     "info": "Info",
@@ -413,7 +424,9 @@
     "progress": "Progress",
     "status": "Status",
     "none": "No peers connected",
-    "loading": "Loading peers…"
+    "loading": "Loading peers…",
+    "yes": "Yes",
+    "no": "No"
   },
   "files": {
     "name": "Name",
@@ -454,7 +467,6 @@
     "loading": "Loading trackers…",
     "none": "No trackers",
     "status": "Status",
-    "dl": "DL",
     "leech": "Leech",
     "seed": "Seed",
     "succeeded": "Succeeded",
@@ -462,7 +474,9 @@
     "next": "Next",
     "yes": "Yes",
     "no": "No",
-    "addBtn": "Add"
+    "addBtn": "Add",
+    "replaceFailed": "Failed to replace tracker",
+    "removeFailed": "Failed to remove tracker"
   },
   "configTab": {
     "dlLimit": "Download limit",
@@ -498,7 +512,8 @@
     "add": "Add",
     "needUrlOrFile": "Please provide a torrent URL or select a file to upload.",
     "fileFailed": "Failed to add: {{name}}",
-    "urlFailed": "Failed to add: {{url}}…"
+    "urlFailed": "Failed to add: {{url}}…",
+    "defaultDirFailed": "Torrents were added, but setting the default directory failed: {{error}}"
   },
   "importConfig": {
     "title": "Import Configuration",
@@ -519,7 +534,12 @@
     "transmission": "Transmission: ",
     "webControl": "Web Control: ",
     "copyright": "Copyright (c) 2012-2019 栽培者",
-    "thanks": "Thanks to "
+    "thanks": "Thanks to ",
+    "home": "Home",
+    "wiki": "Wiki",
+    "checkUpdate": "Check Update",
+    "ptPlugin": "PT Plugin Plus",
+    "donate": "Donate"
   },
   "dropzone": {
     "title": "Drop .torrent files here to add them",
@@ -528,10 +548,23 @@
     "adding": "Adding {{count}} torrent(s)…",
     "added": "Added {{ok}}/{{total}} torrent(s) — {{failed}} failed",
     "addedOk": "Added {{count}} torrent(s)",
-    "addedFail": "Failed to add all torrents"
+    "addedFail": "Failed to add all torrents",
+    "addFailed": "Failed to add: {{name}}"
   },
   "blocklist": {
     "updated": "Blocklist updated",
     "failed": "Blocklist update failed"
+  },
+  "pager": {
+    "pageSize": "Rows per page",
+    "before": "Page",
+    "page": "Page number",
+    "after": "of {{pages}}",
+    "display": "Displaying {{from}} to {{to}} of {{total}} items",
+    "first": "First page",
+    "prev": "Previous page",
+    "next": "Next page",
+    "last": "Last page",
+    "reload": "Refresh"
   }
 }

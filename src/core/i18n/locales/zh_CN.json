@@ -5,7 +5,8 @@
     "settings": "设置"
   },
   "title": {
-    "status": "状态"
+    "status": "状态",
+    "list": "种子列表"
   },
   "sidebar": {
     "all": "全部",
@@ -32,7 +33,9 @@
     "copyPaths": "Copy Paths",
     "labels": "用户标签",
     "navigation": "导航",
-    "wait": "等待中"
+    "wait": "等待中",
+    "expand": "展开",
+    "collapse": "收起"
   },
   "table": {
     "name": "名称",
@@ -145,7 +148,6 @@
     "foldersHint": "每行一个候选数据目录。用于“自动匹配数据目录”功能：逐个尝试目录并校验种子，找到数据所在位置。",
     "showServers": "在侧边栏显示服务器",
     "showFreeSpace": "显示剩余空间",
-    "allowEditPath": "允许编辑路径",
     "language": "界面语言",
     "autoRefreshInterval": "自动刷新间隔（秒）",
     "deleteDataDefault": "删除时默认同时删除本地数据",
@@ -168,7 +170,16 @@
     "labelDescription": "描述",
     "labelColor": "颜色",
     "addLabel": "添加标签",
-    "delete": "删除"
+    "delete": "删除",
+    "weekday": {
+      "sun": "星期日",
+      "mon": "星期一",
+      "tue": "星期二",
+      "wed": "星期三",
+      "thu": "星期四",
+      "fri": "星期五",
+      "sat": "星期六"
+    }
   },
   "detail": {
     "info": "信息",
@@ -413,7 +424,9 @@
     "progress": "进度",
     "status": "状态",
     "none": "暂无已连接用户",
-    "loading": "正在加载用户列表…"
+    "loading": "正在加载用户列表…",
+    "yes": "是",
+    "no": "否"
   },
   "files": {
     "name": "文件名",
@@ -454,7 +467,6 @@
     "loading": "正在加载 Tracker 列表…",
     "none": "无 Tracker",
     "status": "状态",
-    "dl": "下载",
     "leech": "下载",
     "seed": "做种",
     "succeeded": "已成功",
@@ -462,7 +474,9 @@
     "next": "下次",
     "yes": "是",
     "no": "否",
-    "addBtn": "添加"
+    "addBtn": "添加",
+    "replaceFailed": "替换 Tracker 失败",
+    "removeFailed": "删除 Tracker 失败"
   },
   "configTab": {
     "dlLimit": "下载限速",
@@ -498,7 +512,8 @@
     "add": "添加",
     "needUrlOrFile": "请提供种子 URL 或选择要上传的文件",
     "fileFailed": "添加失败：{{name}}",
-    "urlFailed": "添加失败：{{url}}…"
+    "urlFailed": "添加失败：{{url}}…",
+    "defaultDirFailed": "种子已添加，但设置默认目录失败：{{error}}"
   },
   "importConfig": {
     "title": "导入配置",
@@ -519,7 +534,12 @@
     "transmission": "Transmission：",
     "webControl": "Web Control：",
     "copyright": "Copyright (c) 2012-2019 栽培者",
-    "thanks": "感谢："
+    "thanks": "感谢：",
+    "home": "项目主页",
+    "wiki": "使用帮助",
+    "checkUpdate": "检查更新",
+    "ptPlugin": "PT助手",
+    "donate": "打赏"
   },
   "dropzone": {
     "title": "把 .torrent 文件拖到这里即可添加",
@@ -528,10 +548,23 @@
     "adding": "正在添加 {{count}} 个种子…",
     "added": "已添加 {{ok}}/{{total}} 个种子 — {{failed}} 个失败",
     "addedOk": "已添加 {{count}} 个种子",
-    "addedFail": "全部添加失败"
+    "addedFail": "全部添加失败",
+    "addFailed": "添加失败：{{name}}"
   },
   "blocklist": {
     "updated": "黑名单已更新",
     "failed": "黑名单更新失败"
+  },
+  "pager": {
+    "pageSize": "每页条数",
+    "before": "第",
+    "page": "页码",
+    "after": "页，共 {{pages}} 页",
+    "display": "显示 {{from}} 到 {{to}} 条记录，共 {{total}} 条记录",
+    "first": "首页",
+    "prev": "上一页",
+    "next": "下一页",
+    "last": "末页",
+    "reload": "刷新"
   }
 }

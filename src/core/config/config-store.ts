@@ -11,17 +11,10 @@ export interface UserLabel {
 }
 
 export interface AppConfig {
-  theme: 'light' | 'dark' | 'system';
-  compactMode: boolean;
   language: string;
 
-  showInfinitySymbol: boolean;
-  displayUnit: 'bits' | 'bytes';
   showTrackerFilter: boolean;
   showFreeSpace: boolean;
-  serverMode: boolean;
-  serializeTorrentAdd: boolean;
-  allowEditPath: boolean;
 
   autoReload: boolean;
   autoReloadInterval: number;
@@ -30,7 +23,6 @@ export interface AppConfig {
   rpcUsername: string;
   rpcPassword: string;
 
-  showCumulativeStats: boolean;
   deleteLocalDataByDefault: boolean;
 
   // User-defined label palette (old: config.labels)
@@ -40,17 +32,10 @@ export interface AppConfig {
 }
 
 const defaultConfig: AppConfig = {
-  theme: 'light',
-  compactMode: true,
   language: 'zh_CN',
 
-  showInfinitySymbol: true,
-  displayUnit: 'bytes',
   showTrackerFilter: true,
   showFreeSpace: true,
-  serverMode: false,
-  serializeTorrentAdd: false,
-  allowEditPath: true,
 
   autoReload: true,
   autoReloadInterval: 5,
@@ -59,7 +44,6 @@ const defaultConfig: AppConfig = {
   rpcUsername: '',
   rpcPassword: '',
 
-  showCumulativeStats: false,
   deleteLocalDataByDefault: false,
 
   labels: [],
@@ -82,4 +66,26 @@ export const useConfigStore = create<AppConfig>()(
 
 export function resetConfig(): void {
   useConfigStore.setState(defaultConfig);
+}
+
+const isUserLabel = (v: unknown): v is UserLabel =>
+  !!v && typeof v === 'object' && typeof (v as UserLabel).name === 'string';
+
+/**
+ * Imported `system` section → the part that is safe to write into the store.
+ * The store is persisted, so a wrong-typed value from a hand-edited or shared
+ * config file ("labels": "movies", "autoReloadInterval": "x") would otherwise
+ * crash the app or stop the polling on every subsequent load.
+ */
+export function pickConfigPatch(imported: Record<string, unknown>): Partial<AppConfig> {
+  const patch: Record<string, unknown> = {};
+  for (const [key, fallback] of Object.entries(defaultConfig)) {
+    const value = imported[key];
+    if (value === undefined) continue;
+    const sameType = Array.isArray(fallback) ? Array.isArray(value) : typeof value === typeof fallback;
+    if (!sameType) continue;
+    if (key === 'labels' && !(value as UserLabel[]).every(isUserLabel)) continue;
+    patch[key] = value;
+  }
+  return patch as Partial<AppConfig>;
 }

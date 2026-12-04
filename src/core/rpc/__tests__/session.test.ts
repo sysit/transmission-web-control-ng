@@ -11,8 +11,18 @@ beforeEach(async () => {
 describe('Session', () => {
   it('creates with default config', () => {
     const s = sessionModule.createSession({ rpcPath: '../rpc' });
-    expect(s.getRpcPath()).toBe('../rpc');
+    expect(s.getRpcPath().href).toBe(new URL('../rpc', document.baseURI).href);
     expect(s.getSessionId()).toBe('');
+  });
+
+  // fetch() rejects any URL that embeds credentials, so a page opened as
+  // http://user:pass@host/ (skipping the basic-auth prompt) must not carry
+  // them from document.baseURI into the RPC URL.
+  it('strips credentials embedded in the RPC url', () => {
+    const s = sessionModule.createSession({ rpcPath: 'http://user:p%40ss@example.com/transmission/rpc' });
+    expect(s.getRpcPath().username).toBe('');
+    expect(s.getRpcPath().password).toBe('');
+    expect(s.getRpcPath().href).toBe('http://example.com/transmission/rpc');
   });
 
   it('adds Basic auth header when credentials provided', () => {

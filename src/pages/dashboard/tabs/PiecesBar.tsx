@@ -62,7 +62,7 @@ export default function PiecesBar({ pieces, pieceCount, pieceSize }: Props) {
   }
 
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 1, padding: '2px 0' }}>
+    <div aria-hidden style={{ display: 'flex', flexWrap: 'wrap', gap: 1, padding: '2px 0' }}>
       {cells.map((cell, idx) => (
         <i
           key={idx}

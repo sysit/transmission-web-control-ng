@@ -8,11 +8,25 @@ import { TorrentStatus } from '@/core/rpc/rpc-types';
 import { useConfigStore } from '@/core/config/config-store';
 import { formatSize } from '@/lib/format';
 
+/**
+ * Legacy tree title: `Label <dim>(count)</dim><dim right-aligned>[total size]</dim>`
+ * (old DOM: `All <span class="nav-torrents-number">(1256)</span><span class="nav-total-size">[8.24 TB]</span>`).
+ */
+function treeTitle(label: string, count?: number, size?: number) {
+  return (
+    <span className="eui-tree-title">
+      {label}
+      {count != null && <span className="nav-torrents-number"> ({count})</span>}
+      {size != null && size > 0 && <span className="nav-total-size"> [{formatSize(size)}]</span>}
+    </span>
+  );
+}
+
 /** Old resetNavTorrentStatus: a "等待中" child hangs under the status node
  *  only while its wait-count is non-zero. */
 function waitChildren(count: number, key: string, t: (k: string) => string): TreeDataNode[] | undefined {
   if (count <= 0) return undefined;
-  return [{ title: `${t('sidebar.wait')} (${count})`, key, icon: <LegacyIcon name="tree-wait" size={14} /> }];
+  return [{ title: treeTitle(t('sidebar.wait'), count), key, icon: <LegacyIcon name="tree-wait" size={16} /> }];
 }
 
 interface Props {
@@ -28,6 +42,7 @@ export default function SidebarTree({
 }: Props) {
   const { t } = useTranslation();
   const userLabels = useConfigStore((s) => s.labels);
+  const showServers = useConfigStore((s) => s.showTrackerFilter);
   const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
   const hasExpandedRef = useRef(false);
 
@@ -51,29 +66,30 @@ export default function SidebarTree({
 
     const items: TreeDataNode[] = [
       {
-        title: `${t('sidebar.all')} (${collection.count}) — ${formatSize(collection.totalSize)}`,
-        key: 'all', icon: <LegacyIcon name="tree-home" size={14} />,
+        title: treeTitle(t('sidebar.all'), collection.count, collection.totalSize),
+        key: 'all', icon: <LegacyIcon name="tree-home" size={16} />,
         children: [
-          { title: `${t('sidebar.downloading')} (${downloadingCount})`, key: 'downloading', icon: <LegacyIcon name="tree-download" size={14} />,
+          { title: treeTitle(t('sidebar.downloading'), downloadingCount), key: 'downloading', icon: <LegacyIcon name="tree-download" size={16} />,
             children: waitChildren(downloadWaitCount, 'downloadwait', t) },
-          { title: `${t('sidebar.seeding')} (${seededCount})`, key: 'sending', icon: <LegacyIcon name="tree-seed" size={14} />,
+          { title: treeTitle(t('sidebar.seeding'), seededCount), key: 'sending', icon: <LegacyIcon name="tree-seed" size={16} />,
             children: waitChildren(seedWaitCount, 'seedwait', t) },
-          { title: `${t('sidebar.paused')} (${pausedCount})`, key: 'paused', icon: <LegacyIcon name="tree-pause" size={14} /> },
-          { title: `${t('sidebar.checking')} (${checkingCount})`, key: 'check', icon: <LegacyIcon name="tree-check" size={14} />,
+          { title: treeTitle(t('sidebar.paused'), pausedCount), key: 'paused', icon: <LegacyIcon name="tree-pause" size={16} /> },
+          { title: treeTitle(t('sidebar.checking'), checkingCount), key: 'check', icon: <LegacyIcon name="tree-check" size={16} />,
             children: waitChildren(checkWaitCount, 'checkwait', t) },
-          { title: `${t('sidebar.actively')} (${activeCount})`, key: 'actively', icon: <LegacyIcon name="tree-actively" size={14} /> },
-          { title: `${t('sidebar.error')} (${errorCount})`, key: 'error', icon: <LegacyIcon name="tree-error" size={14} /> },
-          { title: `${t('sidebar.warning')} (${warningCount})`, key: 'warning', icon: <LegacyIcon name="tree-warning" size={14} /> },
+          { title: treeTitle(t('sidebar.actively'), activeCount), key: 'actively', icon: <LegacyIcon name="tree-actively" size={16} /> },
+          { title: treeTitle(t('sidebar.error'), errorCount), key: 'error', icon: <LegacyIcon name="tree-error" size={16} /> },
+          { title: treeTitle(t('sidebar.warning'), warningCount), key: 'warning', icon: <LegacyIcon name="tree-warning" size={16} /> },
         ],
       },
     ];
 
     const trackerList = Object.values(trackers);
-    if (trackerList.length > 0) {
+    if (showServers && trackerList.length > 0) {
       items.push({
-        title: t('sidebar.servers'), key: 'servers', icon: <LegacyIcon name="tree-servers" size={14} />, selectable: false,
+        title: t('sidebar.servers'), key: 'servers', icon: <LegacyIcon name="tree-servers" size={16} />, selectable: false,
         children: trackerList.map((tr) => ({
-          title: `${tr.name} (${tr.count})`, key: tr.nodeid, icon: <LegacyIcon name="tree-server" size={14} />,
+          title: treeTitle(tr.name, tr.count, tr.size),
+          key: tr.nodeid, icon: <LegacyIcon name="tree-server" size={16} />,
         })),
       });
     }
@@ -92,9 +108,9 @@ export default function SidebarTree({
         const segments = normalized.split('/').filter(Boolean);
         const name = segments[segments.length - 1] || normalized || '?';
         const node: TreeDataNode = {
-          title: `${name} (${f.count})${f.size ? ` [${formatSize(f.size)}]` : ''}`,
+          title: treeTitle(name, f.count, f.size),
           key: f.nodeid,
-          icon: <LegacyIcon name="tree-folder" size={14} />,
+          icon: <LegacyIcon name="tree-folder" size={16} />,
           children: [],
         };
         folderNodeMap.set(f.nodeid, node);
@@ -130,7 +146,7 @@ export default function SidebarTree({
       cleanChildren(topLevel);
 
       items.push({
-        title: t('sidebar.folders'), key: 'folders', icon: <LegacyIcon name="tree-folder" size={14} />, selectable: false,
+        title: t('sidebar.folders'), key: 'folders', icon: <LegacyIcon name="tree-folder" size={16} />, selectable: false,
         children: topLevel,
       });
     }
@@ -143,27 +159,30 @@ export default function SidebarTree({
         const h = Math.floor((s % 86400) / 3600);
         return d > 0 ? `${d}d ${h}h` : `${h}h`;
       };
+      const leaf = (title: string, key: string): TreeDataNode => ({
+        title, key, selectable: false, icon: <LegacyIcon name="tree-stat-leaf" size={16} />,
+      });
       items.push({
-        title: t('sidebar.statistics'), key: 'statistics', icon: <LegacyIcon name="tree-chart" size={14} />, selectable: false,
+        title: t('sidebar.statistics'), key: 'statistics', icon: <LegacyIcon name="tree-chart" size={16} />, selectable: false,
         children: [
           {
-            title: t('sidebar.cumulative'), key: 'cumulative-stats', icon: <LegacyIcon name="tree-folder" size={14} />, selectable: false,
+            title: t('sidebar.cumulative'), key: 'cumulative-stats', icon: <LegacyIcon name="tree-folder" size={16} />, selectable: false,
             children: [
-              { title: `${t('sidebar.uploaded')}: ${formatSize(cs.uploadedBytes)}`, key: 'uploadedBytes', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
-              { title: `${t('sidebar.downloaded')}: ${formatSize(cs.downloadedBytes)}`, key: 'downloadedBytes', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
-              { title: `${t('sidebar.files')}: ${cs.filesAdded}`, key: 'filesAdded', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
-              { title: `${t('sidebar.sessions')}: ${cs.sessionCount}`, key: 'sessionCount', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
-              { title: `${t('sidebar.activeTime')}: ${fmtSecs(cs.secondsActive)}`, key: 'secondsActive', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
+              leaf(`${t('sidebar.uploaded')}: ${formatSize(cs.uploadedBytes)}`, 'uploadedBytes'),
+              leaf(`${t('sidebar.downloaded')}: ${formatSize(cs.downloadedBytes)}`, 'downloadedBytes'),
+              leaf(`${t('sidebar.files')}: ${cs.filesAdded}`, 'filesAdded'),
+              leaf(`${t('sidebar.sessions')}: ${cs.sessionCount}`, 'sessionCount'),
+              leaf(`${t('sidebar.activeTime')}: ${fmtSecs(cs.secondsActive)}`, 'secondsActive'),
             ],
           },
           {
-            title: t('sidebar.current'), key: 'current-stats', icon: <LegacyIcon name="tree-folder" size={14} />, selectable: false,
+            title: t('sidebar.current'), key: 'current-stats', icon: <LegacyIcon name="tree-folder" size={16} />, selectable: false,
             children: [
-              { title: `${t('sidebar.uploaded')}: ${formatSize(cur.uploadedBytes)}`, key: 'current-uploadedBytes', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
-              { title: `${t('sidebar.downloaded')}: ${formatSize(cur.downloadedBytes)}`, key: 'current-downloadedBytes', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
-              { title: `${t('sidebar.files')}: ${cur.filesAdded}`, key: 'current-filesAdded', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
-              { title: `${t('sidebar.sessions')}: ${cur.sessionCount}`, key: 'current-sessionCount', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
-              { title: `${t('sidebar.activeTime')}: ${fmtSecs(cur.secondsActive)}`, key: 'current-secondsActive', selectable: false, icon: <span style={{ width: 14, display: 'inline-block' }} /> },
+              leaf(`${t('sidebar.uploaded')}: ${formatSize(cur.uploadedBytes)}`, 'current-uploadedBytes'),
+              leaf(`${t('sidebar.downloaded')}: ${formatSize(cur.downloadedBytes)}`, 'current-downloadedBytes'),
+              leaf(`${t('sidebar.files')}: ${cur.filesAdded}`, 'current-filesAdded'),
+              leaf(`${t('sidebar.sessions')}: ${cur.sessionCount}`, 'current-sessionCount'),
+              leaf(`${t('sidebar.activeTime')}: ${fmtSecs(cur.secondsActive)}`, 'current-secondsActive'),
             ],
           },
         ],
@@ -174,7 +193,7 @@ export default function SidebarTree({
     // config label; selecting filters torrents by RPC `labels` field.
     if (userLabels.length > 0) {
       items.push({
-        title: t('sidebar.labels'), key: 'labels', icon: <LegacyIcon name="tree-labels" size={14} />, selectable: false,
+        title: t('sidebar.labels'), key: 'labels', icon: <LegacyIcon name="tree-labels" size={16} />, selectable: false,
         children: userLabels.map((l) => ({
           title: l.name,
           key: `label-${l.name}`,
@@ -184,7 +203,7 @@ export default function SidebarTree({
     }
 
     return items;
-  }, [collection, trackers, sessionStats, t, userLabels, downloadingCount, seededCount, pausedCount, checkingCount, downloadWaitCount, seedWaitCount, checkWaitCount, activeCount, errorCount, warningCount]);
+  }, [collection, trackers, sessionStats, t, userLabels, showServers, downloadingCount, seededCount, pausedCount, checkingCount, downloadWaitCount, seedWaitCount, checkWaitCount, activeCount, errorCount, warningCount]);
 
   useEffect(() => {
     if (collection && !hasExpandedRef.current) {
@@ -194,15 +213,20 @@ export default function SidebarTree({
   }, [collection]);
 
   return (
-    <Tree showIcon showLine={{ showLeafIcon: false }}
+    // No antd lines or switcher icons: global.css paints every indent / switcher
+    // cell from the upstream EasyUI theme sprite, exactly like the legacy tree.
+    <Tree showIcon blockNode
       treeData={treeData} selectedKeys={[selectedKey]}
       expandedKeys={expandedKeys}
+      switcherIcon={() => null}
       onExpand={(keys) => setExpandedKeys(keys as string[])}
       onSelect={(keys) => {
         if (keys.length > 0) {
           const k = keys[0] as string;
-          // Pass the tracker nodeid when a server node is selected
-          if (k.startsWith('tracker-')) {
+          // Pass the tracker nodeid when a server node is selected. Look the key
+          // up rather than testing a "tracker-" prefix: a user label named
+          // "tracker-x" would otherwise be routed to the (empty) tracker filter.
+          if (trackers[k]) {
             onSelect(k, k);
           } else {
             onSelect(k);
@@ -210,6 +234,6 @@ export default function SidebarTree({
         }
       }}
       className="sidebar-tree"
-      style={{ padding: '4px 2px', fontSize: 12 }} blockNode />
+    />
   );
 }

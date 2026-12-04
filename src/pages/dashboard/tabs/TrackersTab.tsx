@@ -4,7 +4,6 @@
 import { useState, useMemo, useCallback } from 'react';
 import { Table, Button, Space, Tag } from 'antd';
 import { App } from 'antd';
-import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { ColumnsType } from 'antd/es/table';
 import LegacyIcon from '@/components/LegacyIcon';
@@ -37,7 +36,6 @@ const ANNOUNCE_STATE_COLORS: Record<number, string> = {
 export default function TrackersTab({ torrentId, trackerStats, onAddTracker }: Props) {
   const { message } = App.useApp();
   const { t } = useTranslation();
-  const qc = useQueryClient();
   const [selectedRow, setSelectedRow] = useState<TrackerStat | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -47,17 +45,17 @@ export default function TrackersTab({ torrentId, trackerStats, onAddTracker }: P
     if (!url || url === selectedRow.announce) return;
     setSaving(true);
     try {
+      // refetch is triggered by exec()'s mutation hook
       await rpcExec({
         method: 'torrent-set',
         arguments: { ids: [torrentId], trackerReplace: [selectedRow.id, url] },
       });
-      qc.invalidateQueries({ queryKey: ['torrent', 'detail', torrentId] });
     } catch (e) {
-      message.error(e instanceof Error ? e.message : 'Failed to replace tracker');
+      message.error(e instanceof Error ? e.message : t('trackers.replaceFailed'));
     } finally {
       setSaving(false);
     }
-  }, [torrentId, selectedRow, qc, message, t]);
+  }, [torrentId, selectedRow, message, t]);
 
   const handleRemove = useCallback(async () => {
     if (!selectedRow) return;
@@ -68,13 +66,12 @@ export default function TrackersTab({ torrentId, trackerStats, onAddTracker }: P
         method: 'torrent-set',
         arguments: { ids: [torrentId], trackerRemove: [selectedRow.id] },
       });
-      qc.invalidateQueries({ queryKey: ['torrent', 'detail', torrentId] });
     } catch (e) {
-      message.error(e instanceof Error ? e.message : 'Failed to remove tracker');
+      message.error(e instanceof Error ? e.message : t('trackers.removeFailed'));
     } finally {
       setSaving(false);
     }
-  }, [torrentId, selectedRow, qc, message, t]);
+  }, [torrentId, selectedRow, message, t]);
 
   const columns = useMemo<ColumnsType<TrackerStat>>(() => [
     { title: t('trackers.announce'), dataIndex: 'announce', key: 'announce', width: 250, ellipsis: true,
@@ -94,7 +91,8 @@ export default function TrackersTab({ torrentId, trackerStats, onAddTracker }: P
         return <span style={{ color: isSuccess ? '#52c41a' : '#ff4d4f', fontSize: 11 }}>{v}</span>;
       },
     },
-    { title: t('trackers.dl'), dataIndex: 'downloadCount', key: 'downloadCount', width: 50, align: 'right',
+    // downloadCount = how many times the tracker handed out this torrent
+    { title: t('trackers.timesCompleted'), dataIndex: 'downloadCount', key: 'downloadCount', width: 50, align: 'right',
       render: (v: number) => <span style={{ fontSize: 12 }}>{v === -1 ? '?' : v}</span>,
     },
     { title: t('trackers.leech'), dataIndex: 'leecherCount', key: 'leecherCount', width: 50, align: 'right',
@@ -106,8 +104,8 @@ export default function TrackersTab({ torrentId, trackerStats, onAddTracker }: P
     { title: t('trackers.succeeded'), dataIndex: 'lastAnnounceSucceeded', key: 'lastAnnounceSucceeded',
       width: 70, align: 'center',
       render: (v: boolean) => v
-        ? <span style={{ color: '#52c41a' }}>Yes</span>
-        : <span style={{ color: '#ff4d4f' }}>No</span>,
+        ? <span style={{ color: '#52c41a' }}>{t('trackers.yes')}</span>
+        : <span style={{ color: '#ff4d4f' }}>{t('trackers.no')}</span>,
     },
     { title: t('trackers.lastTime'), dataIndex: 'lastAnnounceTime', key: 'lastAnnounceTime', width: 120,
       align: 'center',
@@ -116,8 +114,8 @@ export default function TrackersTab({ torrentId, trackerStats, onAddTracker }: P
     { title: t('trackers.timedOut'), dataIndex: 'lastAnnounceTimedOut', key: 'lastAnnounceTimedOut',
       width: 70, align: 'center',
       render: (v: boolean) => v
-        ? <span style={{ color: '#ff4d4f' }}>Yes</span>
-        : <span style={{ color: '#52c41a' }}>No</span>,
+        ? <span style={{ color: '#ff4d4f' }}>{t('trackers.yes')}</span>
+        : <span style={{ color: '#52c41a' }}>{t('trackers.no')}</span>,
     },
     { title: t('trackers.next'), dataIndex: 'nextAnnounceTime', key: 'nextAnnounceTime', width: 120,
       align: 'center',

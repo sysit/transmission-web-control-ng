@@ -6,10 +6,10 @@
 
 import { useState } from 'react';
 import { Modal, Checkbox, App } from 'antd';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { exec as rpcExec } from '@/core/rpc/transmission-client';
-import { useConfigStore } from '@/core/config/config-store';
-import type { AppConfig } from '@/core/config/config-store';
+import { useConfigStore, pickConfigPatch } from '@/core/config/config-store';
 
 interface Props {
   open: boolean;
@@ -25,6 +25,7 @@ interface ParsedConfig {
 export default function ImportConfigDialog({ open, onClose }: Props) {
   const { t } = useTranslation();
   const { message } = App.useApp();
+  const qc = useQueryClient();
   const [parsed, setParsed] = useState<ParsedConfig | null>(null);
   const [fileName, setFileName] = useState('');
   const [applySystem, setApplySystem] = useState(true);
@@ -51,24 +52,18 @@ export default function ImportConfigDialog({ open, onClose }: Props) {
     setSaving(true);
     try {
       if (applySystem && parsed.system) {
-        // Only copy fields that exist in AppConfig — ignore unknown keys.
-        const current = useConfigStore.getState();
-        const patch: Partial<AppConfig> = {};
-        for (const key of Object.keys(current) as (keyof AppConfig)[]) {
-          if (key in parsed.system) {
-            (patch as Record<string, unknown>)[key] = parsed.system[key];
-          }
-        }
-        useConfigStore.setState(patch);
+        // Only known keys with a matching type — a wrong-typed value would be
+        // persisted and crash the app (or stall the polling) on every load.
+        useConfigStore.setState(pickConfigPatch(parsed.system));
       }
       if (applyServer && parsed.server) {
-        // Allowlist — session-set accepts arbitrary keys, and a shared config
-        // file could otherwise set script-torrent-done-filename (host command
-        // execution on next completion) or rpc-bind-address/whitelist (lockout).
+        // Allowlist. A shared config file must not be able to arm a
+        // torrent-done script — arbitrary command execution on the daemon host
+        // the next time a torrent finishes — or touch rpc-bind-address /
+        // whitelist (lockout). Both stay editable in the Settings dialog.
         const SERVER_ALLOW = new Set([
           'download-dir', 'incomplete-dir-enabled', 'incomplete-dir',
           'rename-partial-files', 'start-added-torrents', 'cache-size-mb',
-          'script-torrent-done-enabled', 'script-torrent-done-filename',
           'download-queue-enabled', 'download-queue-size',
           'seed-queue-enabled', 'seed-queue-size',
           'encryption', 'peer-port', 'peer-port-random-on-start',
@@ -90,6 +85,8 @@ export default function ImportConfigDialog({ open, onClose }: Props) {
         }
         if (Object.keys(serverPatch).length > 0) {
           await rpcExec({ method: 'session-set', arguments: serverPatch });
+          // session-set is not covered by the torrent-list invalidation hook
+          await qc.invalidateQueries({ queryKey: ['session', 'config'] });
         }
       }
       message.success(t('importConfig.done'));

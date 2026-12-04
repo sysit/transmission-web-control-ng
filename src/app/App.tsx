@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { routes } from './routes.tsx';
 import { ThemeProvider, useAppTheme } from './ThemeContext';
 import { useConfigStore } from '@/core/config/config-store';
+import { onRpcMutation } from '@/core/rpc/transmission-client';
 // Side-effect import: initializes i18next (registers the global instance via
 // initReactI18next). Without this, useTranslation() has no instance at all.
 import i18n from '../core/i18n';
@@ -34,6 +35,13 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: { refetchOnWindowFocus: false, retry: 2, staleTime: 5000 },
   },
+});
+
+// Every successful mutation — hook-based or a raw exec() from a dialog, the
+// context menu or a detail tab — refetches the list and the open detail panel.
+onRpcMutation(() => {
+  void queryClient.invalidateQueries({ queryKey: ['torrents'] });
+  void queryClient.invalidateQueries({ queryKey: ['torrent', 'detail'] });
 });
 
 // Error boundary

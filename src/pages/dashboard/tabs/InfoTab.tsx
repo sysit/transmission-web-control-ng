@@ -6,7 +6,8 @@ import LegacyIcon from '@/components/LegacyIcon';
 import { useTranslation } from 'react-i18next';
 import type { Torrent } from '@/core/rpc/rpc-types';
 import { TorrentStatus } from '@/core/rpc/rpc-types';
-import { formatSize, formatSpeed, formatRemainingTime, formatDate } from '@/lib/format';
+import { formatSize, formatSpeed, formatRatio, formatRemainingTime, formatDate } from '@/lib/format';
+import { copyText } from '@/lib/clipboard';
 import PiecesBar from './PiecesBar';
 
 const { Text } = Typography;
@@ -36,7 +37,7 @@ export default function InfoTab({ torrent, onChangeDownloadDir }: Props) {
 
   const copyPath = async () => {
     try {
-      await navigator.clipboard.writeText(torrent.downloadDir ?? '');
+      await copyText(torrent.downloadDir ?? '');
       message.success(t('info.copied'));
     } catch {
       message.error(t('info.copyFailed'));
@@ -48,7 +49,7 @@ export default function InfoTab({ torrent, onChangeDownloadDir }: Props) {
   const remainingTime = torrent.remainingTime != null
     ? formatRemainingTime(torrent.remainingTime)
     : '';
-  const ratioStr = torrent.uploadRatio < 0 ? '∞' : torrent.uploadRatio.toFixed(2);
+  const ratioStr = formatRatio(torrent.uploadRatio);
 
   const items = [
     { key: 'name', label: t('info.name'), children: <strong>{torrent.name}</strong>, span: 3 },

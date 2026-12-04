@@ -50,12 +50,16 @@ export default function SpeedLimitDialog({ open, ids, initial, onClose }: Props)
   }, [open, initial]);
 
   const handleOk = async () => {
+    // Send only what the user changed (legacy UI behaviour). Unconditional
+    // writes turned "uncheck download limit" into downloadLimit:0, and on a
+    // multi-selection pushed torrent #1's untouched limits onto the others.
+    const base = initial;
     const args: Record<string, unknown> = { ids };
-    args.downloadLimited = downloadLimited;
-    args.downloadLimit = downloadLimited ? (downloadLimit ?? 0) : 0;
-    args.uploadLimited = uploadLimited;
-    args.uploadLimit = uploadLimited ? (uploadLimit ?? 0) : 0;
-    if (peerLimit != null) args['peer-limit'] = peerLimit;
+    if (downloadLimited !== base?.downloadLimited) args.downloadLimited = downloadLimited;
+    if (downloadLimit !== base?.downloadLimit) args.downloadLimit = downloadLimit ?? 0;
+    if (uploadLimited !== base?.uploadLimited) args.uploadLimited = uploadLimited;
+    if (uploadLimit !== base?.uploadLimit) args.uploadLimit = uploadLimit ?? 0;
+    if (peerLimit != null && peerLimit !== base?.peerLimit) args['peer-limit'] = peerLimit;
 
     setSaving(true);
     try {

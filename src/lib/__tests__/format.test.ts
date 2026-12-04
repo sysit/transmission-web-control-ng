@@ -3,76 +3,50 @@ import {
   formatSize,
   formatSpeed,
   formatRemainingTime,
-  formatPercent,
   formatRatio,
   formatDate,
 } from '../format';
 
+// The formats are the legacy UI's (public.js formatSize / getTotalTime /
+// formatLongTime / ratio formatter) — the new UI must read the same.
 describe('formatSize', () => {
-  it('returns 0 B for zero', () => {
-    expect(formatSize(0)).toBe('0 B');
+  it('renders zero without a unit, like the legacy UI', () => {
+    expect(formatSize(0)).toBe('0.00');
   });
 
-  it('formats bytes', () => {
-    expect(formatSize(512)).toBe('512 B');
+  it('always uses two decimals and never goes below KB', () => {
+    expect(formatSize(512)).toBe('0.50 KB');
+    expect(formatSize(1024)).toBe('1.00 KB');
+    expect(formatSize(1536)).toBe('1.50 KB');
+    expect(formatSize(1048576)).toBe('1.00 MB');
+    expect(formatSize(1073741824)).toBe('1.00 GB');
   });
 
-  it('formats KB', () => {
-    expect(formatSize(1024)).toBe('1.0 KB');
-    expect(formatSize(1536)).toBe('1.5 KB');
-  });
-
-  it('formats MB', () => {
-    expect(formatSize(1048576)).toBe('1.0 MB');
-  });
-
-  it('formats GB', () => {
-    expect(formatSize(1073741824)).toBe('1.0 GB');
-  });
-
-  it('formats TB', () => {
-    expect(formatSize(1099511627776)).toBe('1.0 TB');
-  });
-
-  it('handles partial units', () => {
-    expect(formatSize(2560)).toBe('2.5 KB');
+  it('groups thousands and keeps the unit up to 1000×', () => {
+    expect(formatSize(2 * 1048576 + 500 * 1024)).toBe('2.49 MB');
+    expect(formatSize(999.99 * 1024 * 1024)).toBe('999.99 MB');
+    expect(formatSize(1024 ** 3)).toBe('1.00 GB');
+    expect(formatSize(1099511627776)).toBe('1.00 TB');
   });
 });
 
 describe('formatSpeed', () => {
-  it('formats bytes per second', () => {
-    expect(formatSpeed(0)).toBe('0 B/s');
-    expect(formatSpeed(1024)).toBe('1.0 KB/s');
+  it('appends /s', () => {
+    expect(formatSpeed(1024)).toBe('1.00 KB/s');
+    expect(formatSpeed(0)).toBe('0.00 KB/s');
   });
-
 });
 
 describe('formatRemainingTime', () => {
-  it('returns ∞ for zero', () => {
-    expect(formatRemainingTime(0)).toBe('∞');
+  it('is empty for zero (completed torrents show a blank ETA, like the legacy UI)', () => {
+    expect(formatRemainingTime(0)).toBe('');
+    expect(formatRemainingTime(-100)).toBe('');
   });
 
-  it('returns ∞ for negative', () => {
-    expect(formatRemainingTime(-100)).toBe('∞');
-  });
-
-  it('returns ∞ for very large values', () => {
-    expect(formatRemainingTime(3153600000)).toBe('∞');
-  });
-
-  it('formats seconds only', () => {
+  it('drops the zero parts', () => {
     expect(formatRemainingTime(30000)).toBe('30s');
-  });
-
-  it('formats minutes and seconds', () => {
     expect(formatRemainingTime(125000)).toBe('2m 5s');
-  });
-
-  it('formats hours and minutes', () => {
     expect(formatRemainingTime(7200000)).toBe('2h');
-  });
-
-  it('formats days', () => {
     expect(formatRemainingTime(172800000)).toBe('2d');
   });
 
@@ -82,36 +56,17 @@ describe('formatRemainingTime', () => {
   });
 });
 
-describe('formatPercent', () => {
-  it('formats 0%', () => {
-    expect(formatPercent(0)).toBe('0.0%');
-  });
-
-  it('formats 50%', () => {
-    expect(formatPercent(0.5)).toBe('50.0%');
-  });
-
-  it('formats 100%', () => {
-    expect(formatPercent(1)).toBe('100.0%');
-  });
-
-  it('formats fractional percent', () => {
-    expect(formatPercent(0.123)).toBe('12.3%');
-  });
-});
-
 describe('formatRatio', () => {
-  it('returns ∞ for negative ratio', () => {
+  it('renders ∞ for -1 (no transfer data yet)', () => {
     expect(formatRatio(-1)).toBe('∞');
   });
 
-  it('formats zero', () => {
-    expect(formatRatio(0)).toBe('0.00');
-  });
-
-  it('formats ratio with 2 decimals', () => {
-    expect(formatRatio(1.5)).toBe('1.50');
-    expect(formatRatio(2.345)).toBe('2.35');
+  it('keeps up to four decimals without trailing zeros', () => {
+    expect(formatRatio(0)).toBe('0');
+    expect(formatRatio(1)).toBe('1');
+    expect(formatRatio(0.651)).toBe('0.651');
+    expect(formatRatio(1.30563)).toBe('1.3056');
+    expect(formatRatio(2.345678)).toBe('2.3457');
   });
 });
 
@@ -120,10 +75,8 @@ describe('formatDate', () => {
     expect(formatDate(0)).toBe('');
   });
 
-  it('formats a valid Unix timestamp', () => {
-    const result = formatDate(1609459200); // 2021-01-01 00:00:00 UTC
-    expect(result).toBeTruthy();
-    expect(typeof result).toBe('string');
-    expect(result.length).toBeGreaterThan(5);
+  it('always renders yyyy-MM-dd HH:mm:ss in local time', () => {
+    const local = new Date(2021, 0, 5, 7, 8, 9); // 2021-01-05 07:08:09 local
+    expect(formatDate(local.getTime() / 1000)).toBe('2021-01-05 07:08:09');
   });
 });

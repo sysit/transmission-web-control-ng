@@ -1,8 +1,10 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
-import { Button, Checkbox, Select, Space, Tooltip, Dropdown, Input, Pagination, App } from 'antd';
+import { Button, Checkbox, Select, Tooltip, Dropdown, Input, App } from 'antd';
 import type { MenuProps } from 'antd';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import LegacyIcon from '@/components/LegacyIcon';
+import { copyText } from '@/lib/clipboard';
 import {
   useTorrents, useSessionStats, useSessionConfig, useFreeSpace,
   useStartTorrent, useStopTorrent,
@@ -46,6 +48,27 @@ const PAGE_SIZE_OPTIONS = [10, 20, 30, 40, 50, 100, 150, 200, 250, 300, 5000];
 const SORT_FIELD_ALIAS: Record<string, string> = {
   eta: 'remainingTime', statusCol: 'status', idCol: 'id',
 };
+
+/**
+ * Page-number box of the legacy pager (EasyUI .pagination-num). Uncontrolled on
+ * purpose and keyed by the page, so a page change resets any half-typed value.
+ */
+function PagerPageInput({ page, max, label, onGo }: {
+  page: number; max: number; label: string; onGo: (page: number) => void;
+}) {
+  const commit = (input: HTMLInputElement) => {
+    const n = parseInt(input.value, 10);
+    const next = Number.isFinite(n) ? Math.min(Math.max(1, n), max) : page;
+    if (next !== page) onGo(next);
+    else input.value = String(page);
+  };
+  return (
+    <input key={page} className="pager-num" type="text" inputMode="numeric"
+      defaultValue={page} aria-label={label}
+      onBlur={(e) => commit(e.target)}
+      onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+  );
+}
 
 export default function DashboardPage() {
   const { t } = useTranslation();
@@ -211,6 +234,7 @@ export default function DashboardPage() {
     ? collection.all[selectedIds[0]] : undefined;
 
   const { message } = App.useApp();
+  const qc = useQueryClient();
 
   // Drop selected ids that no longer exist (removed here or from another client)
   useEffect(() => {
@@ -229,6 +253,12 @@ export default function DashboardPage() {
     setSelectedTrackerId(trackerId ?? null);
     setSelectedIds([]);
   }, []);
+
+  // A hidden "servers" node must not linger on as an invisible filter.
+  const showServers = useConfigStore((s) => s.showTrackerFilter);
+  useEffect(() => {
+    if (!showServers && selectedTrackerId) handleTreeSelect('all');
+  }, [showServers, selectedTrackerId, handleTreeSelect]);
 
   const handleRowSelect = useCallback((torrent: Torrent) => {
     setSelectedTorrentId(torrent.id);
@@ -270,13 +300,18 @@ export default function DashboardPage() {
 
   const handleStartAll = useCallback(() => {
     const allIds = Object.keys(collection?.all ?? {}).map(Number);
-    if (allIds.length > 0) startTorrentAction.mutate(allIds);
-  }, [collection, startTorrentAction]);
+    // mutate() swallows rejections — without onError a failed Start All is silent.
+    if (allIds.length > 0) startTorrentAction.mutate(allIds, {
+      onError: (e) => message.error(e instanceof Error ? e.message : String(e)),
+    });
+  }, [collection, startTorrentAction, message]);
 
   const handlePauseAll = useCallback(() => {
     const allIds = Object.keys(collection?.all ?? {}).map(Number);
-    if (allIds.length > 0) stopTorrentAction.mutate(allIds);
-  }, [collection, stopTorrentAction]);
+    if (allIds.length > 0) stopTorrentAction.mutate(allIds, {
+      onError: (e) => message.error(e instanceof Error ? e.message : String(e)),
+    });
+  }, [collection, stopTorrentAction, message]);
 
   const handleRename = useCallback(() => {
     if (!firstSelected) return;
@@ -326,9 +361,13 @@ export default function DashboardPage() {
   const handleCopyPath = useCallback(async () => {
     if (!firstSelected) return;
     try {
-      await navigator.clipboard.writeText(firstSelected.downloadDir ?? '');
-    } catch { /* clipboard denied */ }
-  }, [firstSelected]);
+      await copyText(firstSelected.downloadDir ?? '');
+    } catch {
+      // Silent no-op used to be the only feedback on plain-HTTP deployments
+      // (no navigator.clipboard there) — say so instead.
+      message.error(t('context.copyFailed', { label: t('toolbar.copyPath') }));
+    }
+  }, [firstSelected, message, t]);
 
   const handleQueueMove = useCallback((direction: 'top' | 'up' | 'down' | 'bottom') => {
     if (selectedIds.length === 0) return;
@@ -341,11 +380,12 @@ export default function DashboardPage() {
     const newVal = !(altSpeedEnabled ?? false);
     setAltSpeedEnabled(newVal);
     rpcExec({ method: 'session-set', arguments: { 'alt-speed-enabled': newVal } })
+      .then(() => qc.invalidateQueries({ queryKey: ['session', 'config'] }))
       .catch((e) => {
         setAltSpeedEnabled(!newVal); // revert on failure
         message.error(e instanceof Error ? e.message : String(e));
       });
-  }, [altSpeedEnabled, message]);
+  }, [altSpeedEnabled, message, qc]);
 
   const queueItems: MenuProps['items'] = [
     { key: 'top', label: t('toolbar.moveToTop'), onClick: () => handleQueueMove('top') },
@@ -387,16 +427,16 @@ export default function DashboardPage() {
     <div className="dashboard-layout">
       {/* ════ Top Section ════ */}
       <div className="dashboard-top">
-        {/* Title bar */}
+        {/* Title bar — old #m_title_layout: white panel, logo flush in the corner,
+            "Theme: [select] | About" floated right */}
         <div className="dashboard-titlebar">
           <img
             src="tr-web-control/logo.png" alt="Transmission"
-            style={{ height: 36, verticalAlign: 'middle' }}
             onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
           />
-          <Space size="small">
-            <span style={{ fontSize: 11, color: 'var(--eui-item-text)' }}>{t('toolbar.theme')}</span>
-            <Select size="small" value={themeName} style={{ width: 90 }}
+          <div className="titlebar-right">
+            <span>{t('toolbar.theme')}</span>
+            <Select size="small" value={themeName} style={{ width: 120 }}
               onChange={setThemeName}
               options={[
                 { value: 'default', label: 'Default' },
@@ -406,11 +446,11 @@ export default function DashboardPage() {
                 { value: 'black', label: 'Black' },
               ]}
             />
-            <Button size="small" type="text" style={{ fontSize: 12 }}
-              onClick={() => setAboutOpen(true)}>
-              <LegacyIcon name="about" size={14} /> {t('toolbar.about')}
+            <span className="toolbar-divider" />
+            <Button size="small" type="text" onClick={() => setAboutOpen(true)}>
+              <LegacyIcon name="about" size={16} /> {t('toolbar.about')}
             </Button>
-          </Space>
+          </div>
         </div>
 
         {/* Toolbar — 28px compact */}
@@ -520,10 +560,15 @@ export default function DashboardPage() {
       <div className="dashboard-body">
         <div className={`dashboard-sidebar${sidebarCollapsed ? ' dashboard-sidebar--collapsed' : ''}`}>
           <div className="sidebar-tree-wrap">
-            <div className="sidebar-header">
-              <span>{t('sidebar.navigation')}</span>
-              <span className="sidebar-header-collapse" title={sidebarCollapsed ? 'Expand' : 'Collapse'}
-                onClick={() => setSidebarCollapsed((prev) => !prev)}>«</span>
+            <div className="sidebar-header panel-header-bar">
+              <span className="panel-title">{t('sidebar.navigation')}</span>
+              <button
+                type="button"
+                className="panel-tool sidebar-header-collapse"
+                title={t('sidebar.collapse')}
+                aria-label={t('sidebar.collapse')}
+                onClick={() => setSidebarCollapsed(true)}
+              />
             </div>
             <SidebarTree
               collection={collection ?? null}
@@ -542,14 +587,19 @@ export default function DashboardPage() {
             />
           )}
         </div>
+        {/* Split bar — the 5px gutter itself; widens into a handle once collapsed */}
         <div
-          className="sidebar-collapse-bar"
-          title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          className={`sidebar-collapse-bar${sidebarCollapsed ? ' sidebar-collapse-bar--collapsed' : ''}`}
+          title={sidebarCollapsed ? t('sidebar.expand') : t('sidebar.collapse')}
           onClick={() => setSidebarCollapsed((prev) => !prev)}
         >
-          <span className="sidebar-collapse-glyph">{sidebarCollapsed ? '›' : '‹'}</span>
+          {sidebarCollapsed && <span className="sidebar-collapse-glyph">»</span>}
         </div>
         <div className="dashboard-content">
+          {/* Panel header above the grid — old "Torrents" panel title */}
+          <div className="panel-header-bar">
+            <span className="panel-title">{t('title.list')}</span>
+          </div>
           {/* Torrent table + pagination area */}
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <div className="torrent-table-wrapper" style={{ flex: 1, overflow: 'hidden' }}>
@@ -565,22 +615,36 @@ export default function DashboardPage() {
                 onSortChange={setSortState}
               />
             </div>
-            {/* Pagination bar */}
+            {/* Pagination bar — the legacy EasyUI pager:
+                [size] │ « ‹ │ Page [n] of m │ › » ⟳ ……… "Displaying from to of total" */}
             <div className="dashboard-pagination">
-              <Pagination
-                size="small"
-                current={safePage}
-                pageSize={pageSize}
-                total={totalCount}
-                showSizeChanger
-                pageSizeOptions={PAGE_SIZE_OPTIONS}
-                onChange={(page, size) => {
-                  setCurrentPage(page);
-                  setPageSize(size);
-                  if (size !== pageSize) setCurrentPage(1);
-                }}
-                showTotal={(total, range) => `${range[0]}-${range[1]} / ${total}`}
-              />
+              <Select size="small" className="pager-page-size" value={pageSize} popupMatchSelectWidth={false}
+                aria-label={t('pager.pageSize')}
+                options={PAGE_SIZE_OPTIONS.map((n) => ({ value: n, label: String(n) }))}
+                onChange={(size) => { setPageSize(size); setCurrentPage(1); }} />
+              <span className="pager-sep" />
+              <button type="button" className="pager-btn pager-first" title={t('pager.first')} aria-label={t('pager.first')}
+                disabled={safePage <= 1} onClick={() => setCurrentPage(1)} />
+              <button type="button" className="pager-btn pager-prev" title={t('pager.prev')} aria-label={t('pager.prev')}
+                disabled={safePage <= 1} onClick={() => setCurrentPage(safePage - 1)} />
+              <span className="pager-sep" />
+              <span className="pager-page-text">{t('pager.before')}</span>
+              <PagerPageInput page={safePage} max={maxPage} label={t('pager.page')} onGo={setCurrentPage} />
+              <span className="pager-page-text">{t('pager.after', { pages: maxPage })}</span>
+              <span className="pager-sep" />
+              <button type="button" className="pager-btn pager-next" title={t('pager.next')} aria-label={t('pager.next')}
+                disabled={safePage >= maxPage} onClick={() => setCurrentPage(safePage + 1)} />
+              <button type="button" className="pager-btn pager-last" title={t('pager.last')} aria-label={t('pager.last')}
+                disabled={safePage >= maxPage} onClick={() => setCurrentPage(maxPage)} />
+              <button type="button" className="pager-btn pager-load" title={t('pager.reload')} aria-label={t('pager.reload')}
+                onClick={() => refetch()} />
+              <span className="pager-info">
+                {t('pager.display', {
+                  from: totalCount === 0 ? 0 : (safePage - 1) * pageSize + 1,
+                  to: Math.min(safePage * pageSize, totalCount),
+                  total: totalCount,
+                })}
+              </span>
             </div>
           </div>
 

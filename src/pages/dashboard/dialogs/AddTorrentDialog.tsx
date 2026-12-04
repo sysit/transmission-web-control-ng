@@ -1,8 +1,8 @@
 // AddTorrentDialog — modal dialog for adding torrents by URL or file upload
 // Matches old version's dialog-torrent-add.html behavior
 
-import { useState, useEffect, useCallback } from 'react';
-import { Modal, Form, Select, Checkbox, Input, Upload, Typography, App } from 'antd';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { Modal, Form, AutoComplete, Checkbox, Input, Upload, Typography, App } from 'antd';
 import LegacyIcon from '@/components/LegacyIcon';
 import type { UploadFile } from 'antd/es/upload';
 import {
@@ -45,8 +45,12 @@ export default function AddTorrentDialog({
     value: d, label: d,
   }));
 
+  // Seed once per open. Re-seeding on every `sessionConfig` identity change
+  // (background refetch, network reconnect) reset the form and dropped the
+  // typed URL and the picked files mid-entry.
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (open) {
+    if (open && !wasOpen.current) {
       form.resetFields();
       setFileList([]);
       setProgress('');
@@ -56,20 +60,26 @@ export default function AddTorrentDialog({
         setDefaultDir: false,
       });
     }
-  }, [open, form, defaultDownloadDir, sessionConfig, t]);
+    wasOpen.current = open;
+  }, [open, form, defaultDownloadDir, sessionConfig]);
 
   const applyDefaultDir = useCallback(async (dir: string) => {
-    if (form.getFieldValue('setDefaultDir') && dir) {
-      try {
-        await rpcExec({ method: 'session-set', arguments: { 'download-dir': dir } });
-        qc.invalidateQueries({ queryKey: ['session', 'config'] });
-      } catch { /* non-fatal: default dir not persisted */ }
+    if (!form.getFieldValue('setDefaultDir') || !dir) return;
+    try {
+      await rpcExec({ method: 'session-set', arguments: { 'download-dir': dir } });
+      await qc.invalidateQueries({ queryKey: ['session', 'config'] });
+    } catch (e) {
+      // The torrents were still added — only "remember as default" failed,
+      // and the user ticked that box explicitly, so say so.
+      message.warning(t('addTorrent.defaultDirFailed', {
+        error: e instanceof Error ? e.message : String(e),
+      }));
     }
-  }, [form, qc]);
+  }, [form, qc, message, t]);
 
   const handleUploadFile = useCallback(async () => {
     if (fileList.length === 0) return;
-    const dir = form.getFieldValue('downloadDir') || defaultDownloadDir;
+    const dir = (form.getFieldValue('downloadDir') || defaultDownloadDir).trim();
     const paused = !form.getFieldValue('autoStart');
 
     setUploading(true);
@@ -92,14 +102,13 @@ export default function AddTorrentDialog({
     await applyDefaultDir(dir);
     setUploading(false);
     setProgress('');
-    qc.invalidateQueries({ queryKey: ['torrents'] });
     onClose();
-  }, [fileList, form, defaultDownloadDir, message, qc, onClose, applyDefaultDir, t]);
+  }, [fileList, form, defaultDownloadDir, message, onClose, applyDefaultDir, t]);
 
   const handleSubmitUrl = useCallback(async () => {
     const url = form.getFieldValue('url');
     if (!url || !url.trim()) return;
-    const dir = form.getFieldValue('downloadDir') || defaultDownloadDir;
+    const dir = (form.getFieldValue('downloadDir') || defaultDownloadDir).trim();
     const paused = !form.getFieldValue('autoStart');
 
     const urls = url.split('\n').filter((u: string) => u.trim());
@@ -119,9 +128,8 @@ export default function AddTorrentDialog({
     await applyDefaultDir(dir);
     setUploading(false);
     setProgress('');
-    qc.invalidateQueries({ queryKey: ['torrents'] });
     onClose();
-  }, [form, defaultDownloadDir, message, qc, onClose, applyDefaultDir, t]);
+  }, [form, defaultDownloadDir, message, onClose, applyDefaultDir, t]);
 
   const handleOk = useCallback(async () => {
     const url = form.getFieldValue('url');
@@ -147,8 +155,10 @@ export default function AddTorrentDialog({
     >
       <Form form={form} layout="vertical" style={{ marginTop: 12 }}>
         <Form.Item name="downloadDir" label={t('addTorrent.downloadDir')}>
-          <Select
-            showSearch
+          {/* free-text AutoComplete — a plain Select could only pick
+              directories that already hold a torrent, so a new folder was
+              unreachable (legacy UI's combobox was editable) */}
+          <AutoComplete
             options={dirOptions}
             placeholder={t('addTorrent.selectDir')}
           />
