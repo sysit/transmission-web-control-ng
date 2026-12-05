@@ -6,7 +6,7 @@
 # Transmission web directory. No Node.js / build tools required.
 #
 # One-line install:
-#   wget https://github.com/sysit/transmission-web-control-ng/releases/download/v1.0.0/install.sh -O - | sudo bash
+#   wget https://github.com/sysit/transmission-web-control-ng/releases/download/v1.2.0/install.sh -O - | sudo bash
 #
 # Or download & run:
 #   bash install.sh                  # interactive menu
@@ -18,7 +18,7 @@
 set -e
 
 # NOTE: bump together with the GitHub release (gh release create vX.Y.Z)
-VERSION="v1.1.0"
+VERSION="v1.2.0"
 PACK_NAME="tr-web-control-ng.tar.gz"
 DOWNLOAD_URL="https://github.com/sysit/transmission-web-control-ng/releases/download/$VERSION/$PACK_NAME"
 
