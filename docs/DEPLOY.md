@@ -46,8 +46,8 @@ cp -r dist/* /usr/share/transmission/web/
 ### 方式二：使用在线安装脚本
 
 ```sh
-# 安装 GitHub Release 的预构建版本（无需 Node/构建工具）
-wget https://github.com/sysit/transmission-web-control-ng/releases/download/v1.0.0/install.sh -O - | sudo bash
+# 安装 GitHub Release 的预构建版本（无需 Node/构建工具；latest 始终指向最新版）
+wget https://github.com/sysit/transmission-web-control-ng/releases/latest/download/install.sh -O - | sudo bash
 ```
 
 或本地直接执行（脚本源码在 `release/install-tr-control-ng.sh`）。脚本会：

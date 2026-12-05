@@ -27,18 +27,18 @@ npm run build
 ```
 dist/
 ├── index.html
-├── manifest.json
+├── favicon.ico
+├── tr-web-control/          # 老版静态资产（logo / iconfont / 国旗，保留原相对路径）
 └── assets/
-    ├── index-XXXXXXXX.js
+    ├── index-XXXXXXXX.js        # 入口 + 共享代码
+    ├── DashboardPage-XXXXXXXX.js  # 主页面（懒加载）
     ├── antd-XXXXXXXX.js
     ├── react-vendor-XXXXXXXX.js
     ├── query-XXXXXXXX.js
-    ├── DashboardPage-XXXXXXXX.js
-    ├── SettingsPage-XXXXXXXX.js
-    ├── TorrentDetailPage-XXXXXXXX.js
-    ├── index-XXXXXXXX.css
-    └── format-XXXXXXXX.js
+    └── index-XXXXXXXX.css
 ```
+
+> 雪碧图 / 状态图标等小图片由 Vite 内联为 data URI，不产生独立文件。
 
 ## 可用命令
 
@@ -46,9 +46,10 @@ dist/
 |------|------|
 | `npm run dev` | 启动开发服务器 (localhost:3000) |
 | `npm run build` | TypeScript 检查 + Vite 生产构建 |
-| `npx tsc --noEmit` | 仅 TypeScript 类型检查 |
+| `npx tsc --noEmit -p tsconfig.app.json` | 类型检查（裸 `npx tsc --noEmit` 是空操作，solution tsconfig 未列文件） |
 | `npx vitest run` | 运行全部测试 |
 | `npx vitest` | 测试监听模式 |
+| `npm run lint` | oxlint |
 
 ## 开发模式
 
@@ -73,20 +74,23 @@ npm run dev
 
 ```
 生产依赖（打包进产物）：
-  antd 6.x          UI 组件库
-  @ant-design/icons  图标库
-  react 18.x         UI 框架
-  react-dom 18.x     DOM 渲染
-  react-router-dom   前端路由
-  @tanstack/react-query  数据获取 & 自动刷新
-  zustand           客户端状态管理
+  antd 6.x                 UI 组件库
+  @ant-design/icons        图标库
+  react 19.x               UI 框架
+  react-dom 19.x           DOM 渲染
+  react-router-dom 7.x     前端路由（HashRouter）
+  @tanstack/react-query 5.x  数据获取 & 自动刷新
+  zustand 5.x              客户端状态管理
   i18next + react-i18next  国际化
+  react-resizable          列宽拖拽
+  recharts                 详情面板图表
 
 开发依赖（不进入产物）：
-  typescript 5.x    类型检查
-  vite 6.x          构建工具
-  @vitejs/plugin-react  JSX 编译
-  vitest            测试框架
+  typescript 6.x          类型检查
+  vite 6.x                构建工具
+  @vitejs/plugin-react    JSX 编译
+  vitest 4.x              测试框架
   @testing-library/react  组件测试
-  jsdom             DOM 模拟环境
+  oxlint                  Lint
+  jsdom                   DOM 模拟环境
 ```

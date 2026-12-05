@@ -15,7 +15,7 @@
 
 ## 特性
 
-- 🎨 **忠实复刻老版 EasyUI 视觉**——12px 紧凑字体、26×26 工具栏按钮、EasyUI 蓝渐变标题栏、斑马纹表格、iconfont 图标字形，约 99% 视觉保真
+- 🎨 **忠实复刻老版 EasyUI 视觉**——12px 紧凑字体、26×26 工具栏按钮、EasyUI 蓝渐变标题栏、斑马纹表格、iconfont 图标字形；外壳骨架（面板 / 间隙 / 树形连接线 / 分页条）与数字格式均逐区域对照老版实测对齐
 - 🖥️ **22 列种子数据表格**——进度条、Ratio、Label 彩色 chip、列宽拖拽调整、表头右键显隐、分页（10~5000/页）
 - 🌲 **侧边栏分类树**——全部 / 下载中 / 暂停 / 做种 / 检查 / 活动 / 错误 / 警告 + 按 Tracker 分组（PT 站聚合）
 - ⚡ **PT 管理增强**——Tracker 状态分组、批量操作（启停/限速/设标签）、数据目录自动匹配字典
@@ -48,10 +48,11 @@
 ### 一键安装
 
 ```sh
-wget https://github.com/sysit/transmission-web-control-ng/releases/download/v1.0.0/install.sh -O - | sudo bash
+wget https://github.com/sysit/transmission-web-control-ng/releases/latest/download/install.sh -O - | sudo bash
 ```
 
 > 该命令从 GitHub Release 下载 `install.sh` 并直接以 `sudo bash` 执行。
+> `releases/latest/download/…` 始终指向**最新版本**（当前 v1.2.0），无需随版本更新。
 > 因 stdin 非终端，脚本默认执行**非交互安装**。系统需具备 `wget`/`curl` 与 `sudo`。
 
 脚本自动完成：
@@ -78,9 +79,11 @@ RPC 认证：使用与 Transmission 配置相同的凭据（在客户端 Setting
 需先保存 install.sh 再执行：
 
 ```sh
-wget https://github.com/sysit/transmission-web-control-ng/releases/download/v1.0.0/install.sh -O install.sh
+wget https://github.com/sysit/transmission-web-control-ng/releases/latest/download/install.sh -O install.sh
 sudo bash install.sh revert
 ```
+
+如需固定某个旧版本，把地址中的 `latest/download` 换成具体版本号（如 `download/v1.2.0`）即可。
 
 > 从 Release 下载的安装脚本源码位于 `release/install-tr-control-ng.sh`。
 
@@ -128,11 +131,13 @@ npm run lint       # oxlint
 ```
 src/
 ├── app/            # App 外壳：主题 / Provider / 路由（HashRouter）
-├── components/     # 复用组件：LegacyIcon、BatchOperationBar、右键菜单、拖拽区…
+├── components/     # 复用组件：LegacyIcon（iconfont 字形）、右键菜单、拖拽区、可拖拽列头…
 ├── core/
 │   ├── i18n/       # i18next 初始化 + 语言包
 │   ├── rpc/        # Transmission RPC 客户端 + 类型（session / torrent model）
 │   └── config/     # Zustand 持久化配置（localStorage: tr-web-control-config）
+├── hooks/          # TanStack Query hooks（列表轮询 / 变更 / 详情）
+├── lib/            # format（老版数字/日期格式）、clipboard（HTTP 下可用）、color
 ├── pages/
 │   └── dashboard/  # 主页面：标题栏 + 工具栏 + 侧边栏树 + 种子表格 + 详情面板 + 状态栏
 └── styles/         # global.css：设计 token + EasyUI 忠实复刻组件样式
