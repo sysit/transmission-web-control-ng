@@ -1060,21 +1060,32 @@ body[data-theme='black'] {
   height: 18px !important;
   flex: none !important;
   line-height: 18px !important;
-  background-image: var(--eui-tree-icons);
   background-repeat: no-repeat;
 }
-/* An ancestor that still has later siblings keeps the dotted vertical line
-   (.tree-line); a last ancestor leaves the cell blank. */
-.sidebar-tree .ant-tree-indent-unit-start { background-position: -176px 0; }
-/* Leaf: the elbow that joins the vertical line (.tree-join / .tree-joinbottom) */
-.sidebar-tree .ant-tree-treenode-leaf .ant-tree-switcher { background-position: -192px 0; }
-.sidebar-tree .ant-tree-treenode-leaf-last .ant-tree-switcher { background-position: -160px 0; }
-/* Parent: the boxed − / + with the dotted line continuing above and below
+.sidebar-tree .ant-tree-switcher { background-image: var(--eui-tree-icons); }
+/* Ancestor connector (.tree-line): drawn unless that ancestor is the LAST
+   child (-end → blank cell, so no line trails below a last parent's − box).
+   The root stem (EasyUI .tree-root-first) is the exception: the FIRST indent
+   unit of children of the first root keeps its line. Deeper -start units
+   (first children) must NOT force it — a single child under a last parent
+   would otherwise grow a dangling line. */
+.sidebar-tree .ant-tree-indent-unit:not(.ant-tree-indent-unit-end),
+.sidebar-tree .ant-tree-indent-unit-start:first-child {
+  background-image: var(--eui-tree-icons);
+  background-position: -176px 0;
+}
+/* Parents: the boxed − / + with the dotted line continuing above and below
    (.tree-lines .tree-expanded / .tree-collapsed, and the node-last variants) */
 .sidebar-tree .ant-tree-treenode-switcher-open .ant-tree-switcher { background-position: -144px 0; }
 .sidebar-tree .ant-tree-treenode-switcher-close .ant-tree-switcher { background-position: -128px 0; }
 .sidebar-tree .ant-tree-treenode-switcher-open.ant-tree-treenode-leaf-last .ant-tree-switcher { background-position: -80px 0; }
 .sidebar-tree .ant-tree-treenode-switcher-close.ant-tree-treenode-leaf-last .ant-tree-switcher { background-position: -64px 0; }
+/* Leaves: the join elbow (├ / └), never a + box. rc-tree stamps
+   treenode-switcher-close on leaf NODES too — only the switcher span itself
+   becomes a noop — so these key on .ant-tree-switcher-noop and must
+   out-rank the parent rules above (the last-leaf one is compound for that). */
+.sidebar-tree .ant-tree-treenode-leaf .ant-tree-switcher-noop { background-position: -192px 0; }
+.sidebar-tree .ant-tree-treenode-leaf.ant-tree-treenode-leaf-last .ant-tree-switcher-noop { background-position: -160px 0; }
 .sidebar-tree .ant-tree-iconEle {
   width: 16px !important;
   height: 18px !important;
