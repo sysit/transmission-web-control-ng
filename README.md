@@ -52,7 +52,7 @@ wget https://github.com/sysit/transmission-web-control-ng/releases/latest/downlo
 ```
 
 > 该命令从 GitHub Release 下载 `install.sh` 并直接以 `sudo bash` 执行。
-> `releases/latest/download/…` 始终指向**最新版本**（当前 v1.2.0），无需随版本更新。
+> `releases/latest/download/…` 始终指向**最新版本**（当前 v1.2.1），无需随版本更新。
 > 因 stdin 非终端，脚本默认执行**非交互安装**。系统需具备 `wget`/`curl` 与 `sudo`。
 
 脚本自动完成：
@@ -83,7 +83,7 @@ wget https://github.com/sysit/transmission-web-control-ng/releases/latest/downlo
 sudo bash install.sh revert
 ```
 
-如需固定某个旧版本，把地址中的 `latest/download` 换成具体版本号（如 `download/v1.2.0`）即可。
+如需固定某个旧版本，把地址中的 `latest/download` 换成具体版本号（如 `download/v1.2.1`）即可。
 
 > 从 Release 下载的安装脚本源码位于 `release/install-tr-control-ng.sh`。
 

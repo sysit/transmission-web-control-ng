@@ -1,10 +1,14 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { Button, Checkbox, Select, Tooltip, Dropdown, Input, App } from 'antd';
 import type { MenuProps } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import LegacyIcon from '@/components/LegacyIcon';
 import { copyText } from '@/lib/clipboard';
+import {
+  clampSidebarWidth, SIDEBAR_DEFAULT_WIDTH,
+} from '@/lib/sidebar-width';
 import {
   useTorrents, useSessionStats, useSessionConfig, useFreeSpace,
   useStartTorrent, useStopTorrent,
@@ -97,6 +101,54 @@ export default function DashboardPage() {
   useEffect(() => {
     localStorage.setItem('tr-sidebar-collapsed', sidebarCollapsed ? '1' : '0');
   }, [sidebarCollapsed]);
+  // Sidebar width — drag the split bar like old EasyUI's west resizer, persisted.
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    const saved = Number(localStorage.getItem('tr-sidebar-width'));
+    return clampSidebarWidth(
+      saved > 0 ? saved : SIDEBAR_DEFAULT_WIDTH,
+      window.innerWidth,
+    );
+  });
+  useEffect(() => {
+    localStorage.setItem('tr-sidebar-width', String(sidebarWidth));
+  }, [sidebarWidth]);
+  const splitDragRef = useRef<{
+    startX: number; startWidth: number; moved: boolean; collapsed: boolean;
+  } | null>(null);
+  const onSplitPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    splitDragRef.current = {
+      startX: e.clientX, startWidth: sidebarWidth, moved: false, collapsed: sidebarCollapsed,
+    };
+  };
+  const onSplitPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = splitDragRef.current;
+    if (!drag || drag.collapsed) return;
+    if (!drag.moved) {
+      if (Math.abs(e.clientX - drag.startX) <= 3) return;
+      drag.moved = true;
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+    }
+    setSidebarWidth(clampSidebarWidth(
+      drag.startWidth + e.clientX - drag.startX, window.innerWidth,
+    ));
+  };
+  const endSplitDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = splitDragRef.current;
+    splitDragRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+    if (drag && !drag.moved) setSidebarCollapsed((prev) => !prev);
+  };
+  const cancelSplitDrag = () => {
+    splitDragRef.current = null;
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+  };
   // Selected-status panel collapse — re-expands on any selection change
   // (old showStatus() expands the south region whenever rows are checked).
   const [statusCollapsed, setStatusCollapsed] = useState(false);
@@ -558,7 +610,10 @@ export default function DashboardPage() {
 
       {/* ════ Body: Sidebar + Content ════ */}
       <div className="dashboard-body">
-        <div className={`dashboard-sidebar${sidebarCollapsed ? ' dashboard-sidebar--collapsed' : ''}`}>
+        <div
+          className={`dashboard-sidebar${sidebarCollapsed ? ' dashboard-sidebar--collapsed' : ''}`}
+          style={sidebarCollapsed ? undefined : { width: sidebarWidth }}
+        >
           <div className="sidebar-tree-wrap">
             <div className="sidebar-header panel-header-bar">
               <span className="panel-title">{t('sidebar.navigation')}</span>
@@ -587,11 +642,16 @@ export default function DashboardPage() {
             />
           )}
         </div>
-        {/* Split bar — the 5px gutter itself; widens into a handle once collapsed */}
+        {/* Split bar — drag to resize (old EasyUI west split:true), tap/click to collapse,
+            widens into a handle once collapsed */}
         <div
           className={`sidebar-collapse-bar${sidebarCollapsed ? ' sidebar-collapse-bar--collapsed' : ''}`}
           title={sidebarCollapsed ? t('sidebar.expand') : t('sidebar.collapse')}
-          onClick={() => setSidebarCollapsed((prev) => !prev)}
+          onPointerDown={onSplitPointerDown}
+          onPointerMove={onSplitPointerMove}
+          onPointerUp={endSplitDrag}
+          onPointerCancel={cancelSplitDrag}
+          onClick={(e) => { if (e.detail === 0) setSidebarCollapsed((prev) => !prev); }}
         >
           {sidebarCollapsed && <span className="sidebar-collapse-glyph">»</span>}
         </div>
